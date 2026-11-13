@@ -183,6 +183,14 @@
   nav.bottom button .ic svg{width:22px; height:22px; stroke:currentColor; fill:none;}
   nav.bottom button.active{color:var(--red);}
   nav.bottom button.active::before{content:""; position:absolute; top:0; left:24%; right:24%; height:3px; border-radius:0 0 3px 3px; background:var(--red);}
+  /* "More" overflow for the bottom nav (see layoutBottomNav) */
+  #navMorePanel{position:fixed; right:8px; bottom:calc(70px + env(safe-area-inset-bottom, 0px)); z-index:21; min-width:200px; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,0.22); padding:6px;}
+  #navMorePanel[hidden]{display:none;}
+  #navMorePanel button{display:flex !important; flex-direction:row; align-items:center; gap:12px; width:100%; background:none; border:none; border-radius:7px; padding:11px 12px; color:var(--ink); font-size:0.88rem; font-weight:600; cursor:pointer; text-align:left;}
+  #navMorePanel button:active, #navMorePanel button:hover{background:var(--paper-dim);}
+  #navMorePanel button.active{color:var(--red);}
+  #navMorePanel button .ic{display:flex;}
+  #navMorePanel button .ic svg{width:20px; height:20px; stroke:currentColor; fill:none;}
 
   .view{display:none;} .view.active{display:block;}
   .section-title{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
@@ -1643,7 +1651,9 @@
     <button id="navCompany" style="display:none;" onclick="showView('view-company')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span><span>Company</span></button>
     <button id="navAudit" style="display:none;" onclick="showView('view-audit')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Audit</span></button>
     <button id="navExport" style="display:none;" onclick="showView('view-export')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg></span><span>Reports</span></button>
+    <button id="navMoreBtn" style="display:none;" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="navMorePanel" onclick="toggleNavMore(event)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span><span>More</span></button>
   </nav>
+  <div id="navMorePanel" role="menu" aria-label="More sections" hidden></div>
 </div>
 
 <script>
@@ -2118,7 +2128,98 @@ function setupRoleUI(){
   // (canCalibrate), and now also requires the Workshop Module.
   document.getElementById('navCalibration').style.display =
     ((isAdmin || (currentProfile && currentProfile.canCalibrate)) && workshopOk) ? 'flex' : 'none';
+  layoutBottomNav();
 }
+
+/* ---------- Bottom-nav overflow ----------
+   An admin with every module can have 9 tabs, too many to tap or read on a
+   phone. Below 900px, if more than 5 tabs are visible, the first 4 stay on
+   the bar and the rest move (the real buttons, so their onclick and active
+   state keep working) into the "More" panel. setupRoleUI() decides which
+   tabs are visible; this only places them. */
+const NAV_MAX_TABS = 5;
+function layoutBottomNav(){
+  const nav = document.getElementById('bottomNav');
+  const panel = document.getElementById('navMorePanel');
+  const moreBtn = document.getElementById('navMoreBtn');
+  if(!nav || !panel || !moreBtn) return;
+  // Put everything back in its original order first.
+  Array.from(panel.children).forEach(b=>nav.insertBefore(b, moreBtn));
+  const tabs = Array.from(nav.children).filter(b=>b!==moreBtn);
+  tabs.sort((a,b)=>(+a.dataset.order)-(+b.dataset.order)).forEach(b=>nav.insertBefore(b, moreBtn));
+  const visible = tabs.filter(b=>b.style.display!=='none');
+  const overflow = (window.innerWidth < 900 && visible.length > NAV_MAX_TABS) ? visible.slice(NAV_MAX_TABS-1) : [];
+  overflow.forEach(b=>{ b.setAttribute('role','menuitem'); panel.appendChild(b); });
+  tabs.filter(b=>!overflow.includes(b)).forEach(b=>b.removeAttribute('role'));
+  moreBtn.style.display = overflow.length ? 'flex' : 'none';
+  closeNavMore();
+  updateNavMoreActive();
+}
+function updateNavMoreActive(){
+  const panel = document.getElementById('navMorePanel');
+  const moreBtn = document.getElementById('navMoreBtn');
+  if(panel && moreBtn) moreBtn.classList.toggle('active', !!panel.querySelector('button.active'));
+}
+function toggleNavMore(ev){
+  if(ev) ev.stopPropagation();
+  const panel = document.getElementById('navMorePanel');
+  if(panel.hidden){
+    panel.hidden = false;
+    document.getElementById('navMoreBtn').setAttribute('aria-expanded','true');
+    const first = panel.querySelector('button'); if(first) first.focus();
+  } else closeNavMore();
+}
+function closeNavMore(){
+  const panel = document.getElementById('navMorePanel');
+  const moreBtn = document.getElementById('navMoreBtn');
+  if(panel) panel.hidden = true;
+  if(moreBtn) moreBtn.setAttribute('aria-expanded','false');
+}
+/* ---------- Label ↔ field association ----------
+   Most forms here are written as <label>Text</label><input …> with no
+   for= attribute, so screen readers announce fields without their names and
+   tapping the label doesn't focus the field. Rather than hand-editing ~250
+   labels (many built in JS templates), link each unlinked label to the
+   field that directly follows it, on load and whenever a screen re-renders.
+   File inputs and hidden inputs are skipped: those are opened by their own
+   buttons, and a label tap opening a file picker would be a surprise. */
+let _lblSeq = 0;
+function linkLabels(root){
+  (root || document).querySelectorAll('label:not([for])').forEach(l=>{
+    if(l.querySelector('input,select,textarea')) return;   // already wraps its field
+    const f = l.nextElementSibling;
+    if(!f || !/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+    if(f.tagName==='INPUT' && /^(file|hidden|button|submit)$/i.test(f.type)) return;
+    if(!f.id) f.id = 'fld-auto-' + (++_lblSeq);
+    l.htmlFor = f.id;
+  });
+}
+(function initLabelLinking(){
+  linkLabels(document);
+  let queued = false;
+  new MutationObserver(()=>{
+    if(queued) return;
+    queued = true;
+    requestAnimationFrame(()=>{ queued = false; linkLabels(document); });
+  }).observe(document.body, { childList:true, subtree:true });
+})();
+
+(function initBottomNavOverflow(){
+  document.querySelectorAll('#bottomNav > button').forEach((b,i)=>{ b.dataset.order = i; });
+  // Choosing an item, tapping elsewhere or pressing Escape closes the panel.
+  document.getElementById('navMorePanel').addEventListener('click', ()=>closeNavMore());
+  document.addEventListener('click', ev=>{
+    const panel = document.getElementById('navMorePanel');
+    if(!panel.hidden && !panel.contains(ev.target)) closeNavMore();
+  });
+  document.addEventListener('keydown', ev=>{ if(ev.key==='Escape') closeNavMore(); });
+  // Crossing the 900px breakpoint (rotating a tablet, resizing a window).
+  let wasNarrow = window.innerWidth < 900;
+  window.addEventListener('resize', ()=>{
+    const narrow = window.innerWidth < 900;
+    if(narrow !== wasNarrow){ wasNarrow = narrow; layoutBottomNav(); }
+  });
+})();
 
 /* ---------- View routing ---------- */
 let currentSiteId = null;
@@ -2167,6 +2268,7 @@ function showView(id){
   const calReport = id==='view-report' && reportBackView==='view-calibration';
   document.getElementById('navExport').classList.toggle('active', id==='view-export' || registerFromExport || id==='view-email' || (id==='view-report' && !calReport && !sitesReport && !auditReport));
   document.getElementById('navCalibration').classList.toggle('active', id==='view-calibration' || calReport);
+  updateNavMoreActive();
   if(id==='view-sites') renderSites();
   if(id==='view-due') renderDueDashboard();
   if(id==='view-technicians') renderTechnicians();
@@ -7313,8 +7415,9 @@ async function reactivateTechnician(id){
     // firestore.rules blocks this transition for a plain client update, so
     // the seat-limit check has to happen server-side here too.
     const call = firebase.functions().httpsCallable('reactivateTechnician');
-    await call({ id });
-    toast('Technician reactivated — reassign them to sites as needed');
+    const res = await call({ id });
+    const n = (res && res.data && res.data.restoredSites) || 0;
+    toast(n ? `Technician reactivated and put back on ${n} site${n===1?'':'s'}` : 'Technician reactivated — assign them to sites as needed');
     showView('view-technicians');
   }catch(e){ toast('Error: ' + e.message); }
 }

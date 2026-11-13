@@ -650,8 +650,31 @@ exports.reactivateTechnician = onCall(async (request) => {
   // for a plain client update and routes it here instead.
   await requireAddOnCapacity(db, companyId, targetSnap.data().role);
   await admin.auth().updateUser(targetId, { disabled: false });
-  await targetRef.update({ active: true });
-  return { reactivated: true };
+
+  // Put them back on the sites deactivation took them off (recorded by
+  // deactivateTechnician), skipping any site deleted or moved since.
+  // Accounts deactivated before this was recorded have nothing to restore —
+  // the admin reassigns those by hand, as before.
+  const saved = targetSnap.data().sitesBeforeDeactivation || {};
+  const want = new Map();
+  (saved.assignedTo || []).forEach((id) => want.set(id, { tech: true }));
+  (saved.assignedCompetentPersons || []).forEach((id) => want.set(id, { ...(want.get(id) || {}), competent: true }));
+  const siteSnaps = want.size ? await db.getAll(...[...want.keys()].map((id) => db.collection("sites").doc(id))) : [];
+
+  const batch = db.batch();
+  let restoredSites = 0;
+  siteSnaps.forEach((s) => {
+    if (!s.exists || s.data().companyId !== companyId) return;
+    const w = want.get(s.id);
+    const upd = {};
+    if (w.tech) upd.assignedTo = admin.firestore.FieldValue.arrayUnion(targetId);
+    if (w.competent) upd.assignedCompetentPersons = admin.firestore.FieldValue.arrayUnion(targetId);
+    batch.update(s.ref, upd);
+    restoredSites++;
+  });
+  batch.update(targetRef, { active: true, sitesBeforeDeactivation: admin.firestore.FieldValue.delete() });
+  await batch.commit();
+  return { reactivated: true, restoredSites };
 });
 
 // Deactivation has to happen server-side: besides flipping `active`, it
@@ -691,7 +714,17 @@ exports.deactivateTechnician = onCall(async (request) => {
     sites.where("assignedCompetentPersons", "array-contains", targetId).get(),
   ]);
   const batch = db.batch();
-  batch.update(targetRef, { active: false, deactivatedAt: admin.firestore.FieldValue.serverTimestamp(), deactivatedBy: uid });
+  // Remember which sites they were on, so reactivateTechnician can put them
+  // back. Skipped if already deactivated: a repeat call finds no sites and
+  // must not overwrite the list saved the first time.
+  const alreadyInactive = targetSnap.data().active === false;
+  batch.update(targetRef, {
+    active: false, deactivatedAt: admin.firestore.FieldValue.serverTimestamp(), deactivatedBy: uid,
+    ...(alreadyInactive ? {} : { sitesBeforeDeactivation: {
+      assignedTo: techSites.docs.map((d) => d.id),
+      assignedCompetentPersons: competentSites.docs.map((d) => d.id),
+    } }),
+  });
   techSites.forEach((d) => batch.update(d.ref, { assignedTo: admin.firestore.FieldValue.arrayRemove(targetId) }));
   competentSites.forEach((d) => batch.update(d.ref, { assignedCompetentPersons: admin.firestore.FieldValue.arrayRemove(targetId) }));
   await batch.commit();
