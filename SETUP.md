@@ -344,6 +344,15 @@ A mandatory session is still just a `toolboxTalks` doc (same form, same invite/s
 - **Now part of the Audit package.** Mandatory training is a required record, so it's reportable from the Audit tab, not just tracked on-screen under Talks: a standalone **"Print training compliance report"** button (next to "Print compliance pack"), and the same data folded into the **Company compliance pack** itself as a "Mandatory health & safety training" section — overdue/never-completed entries also feed that pack's top-of-report expiry summary alongside document/vehicle/calibration expiries. One shared `computeTrainingCompliance()` function backs all three surfaces (the on-screen table, the standalone report, and the pack), so the numbers can never disagree between them.
 - **Re-publish `firestore.rules`, `firestore.indexes.json` and redeploy `functions`** again for this — the collection-group index is new and can take a few minutes to finish building.
 
+## Sales demo (no login)
+
+`https://vigilfire.github.io/app/?demo` opens the real app on sample data, with no sign-in and nothing reaching Firebase. Reps land on a role picker (Administrator / Technician / Trainee / Competent Person); a dark bar at the top switches roles and has a **Reset** button. Changes stay in that browser tab only — a reload keeps them, a new tab or Reset starts fresh. Links can open straight into a role: `?demo=admin`, `?demo=technician`, `?demo=trainee`, `?demo=competent`.
+
+- **How it works:** a one-line loader under the Firebase `<script>` tags in `index.html` adds `demo-data.js` + `demo.js` only when the URL has `?demo`. `demo.js` replaces `window.firebase` with an in-browser stand-in (Auth, Firestore, Storage, and the Cloud Functions the app calls — emulated with the same checks and writes as `functions/index.js`, plus the `serviceEvents` and `staffDirectory` triggers). Without `?demo` neither file is loaded and the app is unchanged.
+- **The sample company** is built by `demo-data.js`, which `scripts/seed-demo.js` now uses too — edit demo content in that one file. The browser demo also completes each person's profile and the trainee's draft logbook entry, so every sign-off works live.
+- **Emails aren't sent** — the send is logged as normal and a "Demo: … nothing was sent" note appears.
+- **Keep it in step:** if `index.html` starts using a Firebase call or Cloud Function `demo.js` doesn't know, that one action reports "not available in the demo". Add it to `demo.js` (Cloud Functions go in its `CALLABLES`).
+
 ## Internal admin section & multi-tenancy (optional, superadmin only)
 
 Vigil Fire can host **more than one company** in the same Firebase project — each with its own sites, technicians and letterhead, fully isolated from every other company by `firestore.rules`. A separate, unlisted page (`admin.html`) lets one operator account manage every company: set its plan, seat limit and status, and add new companies. This is entirely optional — if you're self-hosting for a single company, you can ignore all of this and just give every document the same `companyId` (see step 6 above).

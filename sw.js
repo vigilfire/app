@@ -21,10 +21,12 @@
    Bump CACHE (e.g. -v2) whenever index.html or sw.js changes so clients pick
    up the new version. */
 
-const CACHE = 'vigil-fire-v46';
+const CACHE = 'vigil-fire-v47';
 
 const LOCAL_SHELL = [
   './index.html',
+  './demo.js',        // sales demo (index.html?demo) — cached so it works offline too
+  './demo-data.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
