@@ -503,6 +503,7 @@ Replies go to the **company email** in your Company profile (set `EMAIL_REPLY_TO
 ### Troubleshooting
 
 - **`firebase` / `node` "not recognized"** — the shell was open before the install. Close and re-open PowerShell. If still missing, `npm config get prefix` and add that folder to your `PATH`.
+- **Deploy fails with "User code failed to load … Timeout after 10000"** — the code isn't broken; this machine is just slow to load it (it takes 5–8 s here, partly antivirus scanning `node_modules`), right at the CLI's 10-second limit. Give it longer for that one PowerShell session: `$env:FUNCTIONS_DISCOVERY_TIMEOUT=60; firebase deploy --only functions` (the value is in seconds).
 - **Deploy says a paid plan is required** — the project must be on **Blaze**. (Vigil Fire already is.)
 - **Deploy stalls at "building"** — open Firebase Console → Functions, and Google Cloud Console → Cloud Build, to see the build log.
 - **Email fails with "Could not render the … to PDF"** — a `@sparticuz/chromium` / `puppeteer-core` version mismatch. In `functions/`, run `npm install @sparticuz/chromium@latest` and set `puppeteer-core` to the matching major version listed in that package's README, then redeploy.
