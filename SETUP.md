@@ -373,7 +373,7 @@ Vigil Fire can host **more than one company** in the same Firebase project — e
    ```
    Get the service-account key from Firebase Console → **Project settings → Service accounts → Generate new private key**. Never commit it — `.gitignore` already excludes anything named like a key in `scripts/`.
 3. Firebase Console → **Authentication → Users → Add user** — create (or reuse) the one account that should ever reach the admin section. Its email must match `SUPERADMIN_EMAIL` (defaults to the hardcoded value in `functions/index.js` unless you set `SUPERADMIN_EMAIL` in `functions/.env` and redeploy functions).
-4. Open `admin.html` (same host as `index.html`, e.g. `https://vigilfire.github.io/app/admin.html`), sign in with that account, and click **Grant myself admin access**. This calls `grantSuperadmin`, which checks the email allowlist server-side and sets the custom claim — it's the only way the claim is ever set; no client write can grant it.
+4. Open `admin.html` (same host as `index.html`, e.g. `https://vigilfire.co.za/app/admin.html`), sign in with that account, and click **Grant myself admin access**. This calls `grantSuperadmin`, which checks the email allowlist server-side and sets the custom claim — it's the only way the claim is ever set; no client write can grant it.
 5. From the companies list, **+ Add company** creates a new tenant: a `companies/{id}` document plus its first admin account, which receives an email (via Resend — see the section below) with a link to set their password and sign in at the normal app URL.
 
 **Notes:**
@@ -394,7 +394,7 @@ Vigil Fire has **two** deploy targets. Phase A (service type, contact fields, em
 
 | You changed… | Goes to… | How |
 |---|---|---|
-| `index.html`, `admin.html`, `sw.js`, `manifest.json`, icons | GitHub Pages (`https://vigilfire.github.io/app/`) | `git commit` + `git push origin main` |
+| `index.html`, `admin.html`, `sw.js`, `manifest.json`, icons | GitHub Pages (`https://vigilfire.co.za/app/`) | `git commit` + `git push origin main` |
 | `functions/` | Firebase Cloud Functions | `firebase deploy --only functions` |
 | `firestore.rules` | Firebase Firestore rules | `firebase deploy --only firestore:rules` (or paste in the console) |
 | `firebase.json`, `.firebaserc`, `firestore.indexes.json` | nothing runs them directly — they configure the `firebase` CLI | commit them so the CLI works for anyone with the repo |
