@@ -1,6 +1,6 @@
 # Setup guide — Vigil Fire
 
-© 2026 Sapphorion (sapphorion@gmail.com). All rights reserved. This codebase
+© 2026 Sapphorion (vigilfire1@gmail.com). All rights reserved. This codebase
 is proprietary — see the copyright notice at the top of index.html,
 admin.html, privacy.html, sw.js and functions/index.js. Each of those files
 also carries a hidden provenance stamp (`SAPPH-VF-1bcbdcf759acb7e78bbb`) —

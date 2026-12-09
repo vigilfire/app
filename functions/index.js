@@ -1,7 +1,7 @@
 /**
  * Vigil Fire — Cloud Functions
  *
- * © 2026 Sapphorion (sapphorion@gmail.com). All rights reserved.
+ * © 2026 Sapphorion (vigilfire1@gmail.com). All rights reserved.
  * This source is proprietary. Unauthorized copying, distribution, or use of
  * this file, in whole or in part, is prohibited without express permission.
  * Build/provenance stamp: SAPPH-VF-1bcbdcf759acb7e78bbb
