@@ -60,18 +60,19 @@
 
   /* --------------------------- equipment shape --------------------------- */
   const CHECKLIST_DEFS = {
-    default: ["gauge", "seal", "damage", "hose", "labelAffixed", "ptLabel", "signage", "access"],
-    co2: ["weight", "seal", "damage", "hose", "labelAffixed", "ptLabel", "signage", "access"],
-    hosereel: ["hose", "nozzle", "reel", "pressure", "label", "signage", "access"],
+    default: ["instructionLabel", "gauge", "seal", "damage", "hose", "labelAffixed", "ptLabel", "signage", "access"],
+    co2: ["instructionLabel", "weight", "seal", "damage", "hose", "labelAffixed", "ptLabel", "signage", "access"],
+    hosereel: ["hose", "nozzle", "reel", "seals", "pressure", "label", "signage", "access"],
     blanket: ["pouch", "pull", "label", "signage", "access"],
-    hydrant: ["valve", "couplings", "damage", "flow", "label", "signage", "access"],
+    hydrant: ["standpipe", "valve", "couplings", "lipseal", "orings", "glands", "clack", "lugpawl", "damage", "flow", "label", "signage", "access"],
+    ughydrant: ["cover", "chamber", "marker", "valvebody", "valve", "lipseal", "orings", "glands", "clack", "lugpawl", "flow", "label", "access"],
     siren: ["sound", "damage", "mount", "power", "label", "signage", "access"],
   };
   const TYPE_CATEGORY = {
     "1.5kg DCP": "default", "2kg DCP": "default", "4.5kg DCP": "default", "9kg DCP": "default",
     "2kg CO2": "co2", "5kg CO2": "co2", "10kg CO2": "co2",
     "9L Water": "default", "9L Foam": "default", "Lithium": "default", "Trolley": "default",
-    "Hydrant": "hydrant", "Hose reel": "hosereel", "Siren": "siren", "Fire Blanket": "blanket",
+    "Hydrant": "hydrant", "UG Hydrant": "ughydrant", "Hose reel": "hosereel", "Siren": "siren", "Fire Blanket": "blanket",
   };
   function passChecklist(type) {
     const keys = CHECKLIST_DEFS[TYPE_CATEGORY[type] || "default"];
@@ -109,8 +110,15 @@
       // underground hydrants, so those rows show greyed out on the Audit tab.
       facilities: {
         workshop: true, pressuretest: true, charging: true, reconditioning: true,
-        hosereels: true, aghydrants: true, ughydrants: false, siteservicing: false,
+        hosereels: true, aghydrants: true, ughydrants: false,
       },
+      managementRepName: ADMIN_NAME,
+      managementRepSaqcc: "",
+      // Service assistants have no login; they're records on the settings doc.
+      serviceAssistants: [
+        { id: "demo-sa-1", name: "Lwazi Ndlovu", designation: "Service assistant", branchId: "",
+          appointmentDate: iso(monthsAgo(6)), active: true },
+      ],
       name: "Vigil Fire Demo (Pty) Ltd",
       reg: "2019/123456/07",
       address: "12 Protea Road, Century City, Cape Town, 7441",
@@ -167,7 +175,7 @@
       createdAt: ts(monthsAgo(9)),
     });
     await db.collection("technicianLookup").doc(COMPETENT_NUMBER).set({ email: competentEmail, companyId: COMPANY_ID });
-    log("Accounts created: 1 admin, 1 technician, 1 trainee, 1 Competent Person.");
+    log("Accounts created: 1 admin, 1 technician, 1 trainee, 1 Site Responsible Person.");
 
     /* ------------------------------- sites ------------------------------- */
     const siteARef = db.collection("sites").doc();
@@ -243,6 +251,9 @@
       serviceDate: ym(monthsAgo(11)), inspectionDate: ym(monthsAgo(11)), nextServiceDue: ym(monthsFromNow(1)),
       pressureTestDate: ym(monthsAgo(11)), pressureTestDue: addYearsYm(monthsAgo(11), 5),
       checklist: passChecklist("4.5kg DCP"), status: "pass",
+      // Recharged with new powder after its pressure test.
+      lastRechargeDate: ym(monthsAgo(11)), lastRechargeMedium: "4.5 kg SANS 1910 DCP (ABC)",
+      mediumReplaceDue: addYearsYm(monthsAgo(11), 10),
     }));
     siteA.push(await addEquipment(siteAId, {
       type: "9kg DCP", serial: "FE-1002", location: "Loading bay — ground floor",
@@ -267,6 +278,7 @@
       pressureTestDate: ym(monthsAgo(5)), pressureTestDue: addYearsYm(monthsAgo(5), 5),
       checklist: passChecklist("9L Water"), status: "pass",
       rechargeRequired: true, rechargeDate: ym(waterRecharge), mediumReplaceDue: addYearsYm(waterRecharge, 5),
+      rechargeMedium: "9 L water with additive", lastRechargeDate: ym(waterRecharge), lastRechargeMedium: "9 L water with additive",
     }));
     const foamRecharge = monthsAgo(63);
     siteA.push(await addEquipment(siteAId, {
@@ -275,6 +287,7 @@
       pressureTestDate: ym(monthsAgo(6)), pressureTestDue: addYearsYm(monthsAgo(6), 5),
       checklist: passChecklist("9L Foam"), status: "pass",
       rechargeRequired: true, rechargeDate: ym(foamRecharge), mediumReplaceDue: addYearsYm(foamRecharge, 5),
+      rechargeMedium: "9 L AFFF foam premix", lastRechargeDate: ym(foamRecharge), lastRechargeMedium: "9 L AFFF foam premix",
     }));
     siteA.push(await addEquipment(siteAId, {
       type: "2kg DCP", serial: "FE-1007", location: "Boardroom — 3rd floor",
@@ -310,11 +323,13 @@
       type: "Hose reel", serial: "HR-2001", location: "Stairwell B — every floor",
       serviceDate: ym(monthsAgo(2)), inspectionDate: ym(monthsAgo(2)), nextServiceDue: ym(monthsFromNow(10)),
       hoseReplacedDate: ym(monthsAgo(74)), hoseReplacedDue: ym(monthsAgo(2)),
+      staticPressureKpa: "350", hoseLengthM: "30",
       checklist: passChecklist("Hose reel"), status: "pass",
     }));
     siteA.push(await addEquipment(siteAId, {
       type: "Hydrant", serial: "HY-3001", location: "External — north wall",
       serviceDate: ym(monthsAgo(4)), inspectionDate: ym(monthsAgo(4)), nextServiceDue: ym(monthsFromNow(8)),
+      staticPressureKpa: "420",
       checklist: passChecklist("Hydrant"), status: "pass",
     }));
     siteA.push(await addEquipment(siteAId, {
@@ -364,11 +379,13 @@
       serviceDate: ym(monthsAgo(2)), inspectionDate: ym(monthsAgo(2)), nextServiceDue: ym(monthsFromNow(10)),
       pressureTestDate: ym(monthsAgo(2)), pressureTestDue: addYearsYm(monthsAgo(2), 5),
       checklist: passChecklist("9L Water"), status: "pass",
+      lastRechargeDate: ym(monthsAgo(2)), lastRechargeMedium: "9 L water with additive",
       mediumReplaceDue: addYearsYm(monthsAgo(2), 5),
     }));
     siteB.push(await addEquipment(siteBId, {
       type: "Hydrant", serial: "BH-HY01", location: "External — yard",
       serviceDate: ym(monthsAgo(2)), inspectionDate: ym(monthsAgo(2)), nextServiceDue: ym(monthsFromNow(10)),
+      staticPressureKpa: "380",
       checklist: passChecklist("Hydrant"), status: "pass",
     }));
     for (const eq of siteB) {
@@ -511,7 +528,7 @@
     });
     await db.collection("technicians").doc(competentUid).update({
       branchId, saqccRegExpiry: iso(monthsFromNow(3)), medicalCertExpiry: iso(daysFromNow(25)),
-      designation: "Competent Person", appointments: "Responsible Person, SHE Rep", delegateId: techUid,
+      designation: "Site Responsible Person", appointments: "SHE Rep", delegateId: techUid,
     });
     await db.collection("technicians").doc(adminUid).update({
       designation: "Compliance Manager", appointments: "SAQCC company contact", delegateId: techUid,
@@ -535,8 +552,16 @@
       });
     }
 
-    // Only mass pieces are reference instruments; scales and gauges are
-    // production control equipment, seeded as Production tools below.
+    // Calibration covers what goes to the lab: mass pieces and master gauges.
+    // Scales and working gauges are production control equipment, seeded as
+    // Production tools below.
+    await db.collection("calibrationCertificates").doc().set({
+      companyId: COMPANY_ID, instrumentType: "master", instrument: "Master pressure gauge 0–4 000 kPa", instrumentSerial: "MG-002",
+      labName: "SANAS Test Lab (Pty) Ltd", labAccreditationNo: "T0999",
+      calibrationDate: iso(monthsAgo(5)), nextDueDate: iso(monthsFromNow(7)),
+      certificateNumber: "CAL-2026-0412", notes: "", certificateFileURL: "",
+      updatedAt: ts(monthsAgo(5)), createdAt: ts(monthsAgo(5)),
+    });
     await db.collection("calibrationCertificates").doc().set({
       companyId: COMPANY_ID, instrumentType: "masspieces", instrument: "Reference mass piece set", instrumentSerial: "RM-006",
       labName: "SANAS Test Lab (Pty) Ltd", labAccreditationNo: "T0999",

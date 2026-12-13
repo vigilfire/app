@@ -39,7 +39,7 @@
     { key: 'admin', label: 'Administrator', blurb: 'Sites, certificates and reports, staff, the Due list and the SANS 1475 audit pack.' },
     { key: 'technician', label: 'Technician', blurb: 'Field inspections, maintenance runs, weekly verification and trainee sign-offs.' },
     { key: 'trainee', label: 'Trainee', blurb: 'The digital logbook, competency progress and toolbox talks.' },
-    { key: 'competent', label: 'Competent Person', blurb: 'Monthly site checks under SANS 10105-1.' },
+    { key: 'competent', label: 'Site Responsible Person', blurb: 'Monthly site checks under SANS 10105-1.' },
   ];
 
   /* ===================================================================

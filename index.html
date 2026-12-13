@@ -661,12 +661,12 @@
           <option value="servicing">Maintenance required</option>
           <option value="monthly" id="monthlyCategoryOption">Monthly inspection required</option>
         </select>
-        <div class="hint" id="monthlyCategoryHint">Informational only — tag a site this way if it needs a monthly SANS 10105-1 site-control check. Who actually performs it is set below, under "Assign competent persons", separately from who's assigned for maintenance.</div>
+        <div class="hint" id="monthlyCategoryHint">Informational only — tag a site this way if it needs a monthly SANS 10105-1 site-control check. Who actually performs it is set below, under "Assign site responsible persons", separately from who's assigned for maintenance.</div>
         <label>Assign technicians</label>
         <div class="hint" style="margin-top:0;">For equipment maintenance only.</div>
         <div id="assignTechList" class="card" style="background:var(--paper); padding:10px 14px;"></div>
-        <label>Assign competent persons</label>
-        <div class="hint" style="margin-top:0;">For the monthly SANS 10105-1 site-control check only — kept completely separate from maintenance access. A Competent Person assigned here never sees this site's equipment or maintenance screens.</div>
+        <label>Assign site responsible persons</label>
+        <div class="hint" style="margin-top:0;">For the monthly SANS 10105-1 site-control check only — kept completely separate from maintenance access. A Site Responsible Person assigned here never sees this site's equipment or maintenance screens.</div>
         <div id="assignCompetentList" class="card" style="background:var(--paper); padding:10px 14px;"></div>
         <div class="row" style="margin-top:16px;">
           <button class="btn secondary" onclick="showView('view-sites')">Cancel</button>
@@ -750,20 +750,35 @@
           </div>
         </div>
 
+        <!-- Hose reels and hydrants: a static / flow test, never a pressure
+             (hydrostatic) test — so they get this block instead of the
+             pressure-test section below. -->
+        <div id="waterTestWrap" style="display:none;">
+          <div class="divider"></div>
+          <label style="margin-top:0;">Water pressure test (static / flow)</label>
+          <div class="row">
+            <div><label>Static water pressure (kPa)</label><input id="eqStaticPressure" inputmode="numeric" placeholder="e.g. 350"></div>
+            <div id="hoseLengthWrap" style="display:none;"><label>Hose length (m)</label><input id="eqHoseLength" inputmode="numeric" placeholder="30"></div>
+          </div>
+          <div class="hint">Static water pressure at the time of this maintenance or inspection. Record pass or fail against “Water pressure and flow adequate on test” in the checklist. Hose reels and hydrants get a static or flow test, not a pressure (hydrostatic) test.</div>
+          <div class="hint" id="hoseLengthHint" style="display:none;">Hose reels are 30 m as standard. A longer hose (e.g. 45 m) is only allowed where the site's rational fire design calls for it.</div>
+          <div id="hoseReplaceWrap" style="display:none;">
+            <div class="row">
+              <div><label>Hose last replaced</label><input id="eqHoseReplacedDate" type="month" onchange="onHoseReplacedDateChange()"></div>
+              <div><label>Hose replacement due <span style="text-transform:none;font-weight:500;">(5 yrs)</span></label><input id="eqHoseReplacedDue" type="month"></div>
+            </div>
+            <div class="hint">The hose-reel hose is replaced every 5 years (SANS 543 / manufacturer), independent of the annual flow-and-pressure test.</div>
+          </div>
+        </div>
+
+        <div id="ptSection">
         <div class="divider"></div>
         <label style="margin-top:0;" id="ptSectionLabel">Pressure test</label>
         <div class="row">
-          <div><label>Last pressure test</label><input id="eqPressureTestDate" type="month" onchange="onPressureTestDateChange()"></div>
-          <div><label>Pressure test due <span id="ptHint" style="text-transform:none;font-weight:500;"></span></label><input id="eqPressureTestDue" type="month"></div>
+          <div><label>Last pressure test (done)</label><input id="eqPressureTestDate" type="month" onchange="onPressureTestDateChange()"></div>
+          <div><label>Next pressure test due <span id="ptHint" style="text-transform:none;font-weight:500;"></span></label><input id="eqPressureTestDue" type="month"></div>
         </div>
-        <div class="hint" id="ptSectionHint">"Pressure test due" auto-fills to 5 years after the last test for powder, foam and water extinguishers, or 10 years for CO₂. Hydrants, sirens and blankets get no auto-filled date. The last-test month carries over between maintenance visits — change it only in the year a test is actually done.</div>
-        <div id="hoseReplaceWrap" style="display:none;">
-          <div class="row">
-            <div><label>Hose last replaced</label><input id="eqHoseReplacedDate" type="month" onchange="onHoseReplacedDateChange()"></div>
-            <div><label>Hose replacement due <span style="text-transform:none;font-weight:500;">(5 yrs)</span></label><input id="eqHoseReplacedDue" type="month"></div>
-          </div>
-          <div class="hint">The hose-reel hose is replaced every 5 years (SANS 543 / manufacturer), independent of the annual flow-and-pressure test.</div>
-        </div>
+        <div class="hint" id="ptSectionHint">"Next pressure test due" auto-fills to 5 years after the last test for powder, foam and water extinguishers, or 10 years for CO₂. The last-test month carries over between maintenance visits — change it only in the year a test is actually done.</div>
         <label>Pressure (hydrostatic) test performed at this maintenance?</label>
         <select id="eqPtPerformed" onchange="onPtPerformedChange()">
           <option value="no">No</option>
@@ -786,6 +801,7 @@
           <label>Pressure test notes</label>
           <textarea id="eqPtNotes" placeholder="Observations — distortion, bulging, leakage, etc."></textarea>
         </div>
+        </div><!-- /ptSection -->
 
         <div class="divider"></div>
         <label style="margin-top:0;">Recharge</label>
@@ -943,9 +959,9 @@
         <label style="margin-top:0;">Role</label>
         <select id="techRole" onchange="onTechRoleChange()">
           <option value="technician">Technician — SANS 1475 maintenance</option>
-          <option value="competent">Competent Person — SANS 10105-1 monthly site-control checks only</option>
+          <option value="competent">Site Responsible Person — SANS 10105-1 monthly site-control checks only</option>
         </select>
-        <div class="hint" id="techRoleHint">A Competent Person has no access to equipment, maintenance or the register/certificate — only the monthly check for whichever sites they're assigned to, kept completely separate from technician access.</div>
+        <div class="hint" id="techRoleHint">A Site Responsible Person has no access to equipment, maintenance or the register/certificate — only the monthly check for whichever sites they're assigned to, kept completely separate from technician access.</div>
         <label>Full name</label><input id="techName" placeholder="e.g. Thabo Nkosi">
         <label>Technician number</label><input id="techNumber" type="text" placeholder="e.g. 12345">
         <label>Temporary password</label><input id="techPassword" type="text" placeholder="Set an initial password">
@@ -1060,6 +1076,14 @@
         <label>Email</label><input id="coEmail" type="email" placeholder="e.g. admin@yourcompany.co.za">
 
         <div class="divider"></div>
+        <label style="margin-top:0;">Management Representative</label>
+        <p class="hint" style="margin:0 0 10px;">The person overall responsible for the company's technical information (SANS 1475 Annex A). Named on the site register, the certificate and the compliance pack. Upload their appointment letter on their employee record (Audit → Employees).</p>
+        <div class="row">
+          <div><label>Name</label><input id="coMgmtRepName" placeholder="e.g. J. van der Merwe"></div>
+          <div><label>SAQCC no. (if registered)</label><input id="coMgmtRepSaqcc" placeholder="Optional"></div>
+        </div>
+
+        <div class="divider"></div>
         <label style="margin-top:0;">Authorised signatory</label>
         <p class="hint" style="margin:0 0 10px;">Appears on every generated Certificate of Maintenance and Site Register as the company's sign-off — the person accountable for the work, not necessarily the technician who performed it.</p>
         <div class="logo-box">
@@ -1071,14 +1095,14 @@
         </div>
         <button class="btn ghost" id="coSignatureRemove" style="margin-top:8px; display:none;" onclick="removeCompanySignature()">Remove signature</button>
         <label>Signatory name</label><input id="coSignatoryName" placeholder="e.g. J. van der Merwe">
-        <label>Title / role</label><input id="coSignatoryTitle" placeholder="e.g. Responsible Person">
+        <label>Title / role</label><input id="coSignatoryTitle" placeholder="e.g. Management Representative">
 
         <button class="btn" style="margin-top:16px;" onclick="saveCompanySettings()">Save company profile</button>
       </div>
 
       <div class="card" id="coFacilitiesCard" style="display:none;">
         <label style="margin-top:0;">Facilities &amp; audit scope</label>
-        <p class="hint" style="margin:0 0 10px;">Tick the facilities your business operates. The Audit section then marks everything that doesn't apply to you as Not applicable, so you're only asked for evidence you actually need. Administration / office is always included. You can change this at any time — records already captured are kept.</p>
+        <p class="hint" style="margin:0 0 10px;">Tick the facilities your business operates. The Audit section then marks everything that doesn't apply to you as Not applicable, so you're only asked for evidence you actually need. Administration / office and a permanent workshop are always included: SANS 1475 requires a permanent workshop at a physical address, and a mobile workshop (recorded under Vehicles) can only be in addition to it, never instead of it. You can change this at any time — records already captured are kept.</p>
         <div id="coFacilitiesList"></div>
         <div class="hint" id="coFacilitiesStatus" style="margin-top:8px;"></div>
         <button class="btn" style="margin-top:12px;" onclick="saveFacilities()">Save facilities</button>
@@ -1132,6 +1156,12 @@
         <div class="section-title" id="employeesSection"><h2 id="employeesSectionTitle">All employees</h2></div>
         <div id="employeesFilterNote"></div>
         <div id="employeeComplianceList"></div>
+        <div id="serviceAssistantsBlock">
+          <div class="section-title"><h2>Service assistants</h2></div>
+          <p class="hint" style="margin:0 0 10px;">Employees with no app login. Each needs an appointment letter on file.</p>
+          <div id="serviceAssistantsList"></div>
+          <button class="btn secondary" style="margin-top:8px;" onclick="openServiceAssistantForm(null)">+ Add service assistant</button>
+        </div>
       </div>
       <div id="companyTab-vehicles" style="display:none;">
         <p class="hint" style="margin:0 0 10px;">Each row lists every standard it satisfies. Open the record to fill in the vehicles themselves; supporting documents already uploaded against a vehicle are collected here automatically, and you can add more.</p>
@@ -1147,7 +1177,7 @@
         <button class="btn" style="margin-top:12px;" onclick="openBranchForm()">+ Add workshop</button>
       </div>
       <div id="companyTab-calibration" style="display:none;">
-        <p class="hint" style="margin:0 0 10px;">The <strong>annual</strong> calibration of the workshop's reference instruments — the <strong>mass pieces (reference weights)</strong> only — by a SANAS-accredited laboratory. Scales and pressure gauges are production control equipment and are recorded under Production tools. This is separate from the weekly verification log on the Verify tab.</p>
+        <p class="hint" style="margin:0 0 10px;">The <strong>annual</strong> calibration of everything the workshop sends to a SANAS-accredited laboratory: the <strong>mass pieces (reference weights)</strong>, the <strong>master pressure gauges</strong>, and any other item sent in for calibration. Working gauges and scales are production control equipment, checked weekly against these (Verify tab), and are recorded under Production tools.</p>
         <div class="card">
           <label style="margin-top:0;">SANAS-accredited calibration laboratory</label>
           <input id="calLabName" placeholder="e.g. National Metrology Institute of SA">
@@ -1207,8 +1237,10 @@
         <label style="margin-top:0;">Instrument type</label>
         <select id="calCertType">
           <option value="masspieces">Mass pieces (reference weights)</option>
+          <option value="master">Master pressure gauge</option>
+          <option value="other">Other item sent for calibration</option>
         </select>
-        <div class="hint" id="calCertTypeHint" style="display:none;">Only mass pieces are reference instruments. Scales and pressure gauges are production control equipment — record them as Production tools.</div>
+        <div class="hint" id="calCertTypeHint" style="display:none;">Working gauges and scales are production control equipment — record them as Production tools. Only items sent to the laboratory for calibration belong here.</div>
         <label>Instrument</label><input id="calCertInstrument" placeholder="e.g. Reference mass piece set A">
         <label>Serial number</label><input id="calCertSerial" placeholder="Optional">
         <label>Calibration laboratory</label><input id="calCertLab" placeholder="SANAS-accredited lab">
@@ -1471,13 +1503,41 @@
         <label>Medical certificate</label>
         <input id="empMedicalFileInput" type="file" accept="application/pdf,image/*" onchange="handleWorkshopFilePick(event,'empMedical')">
         <a id="empMedicalFileLink" href="#" target="_blank" rel="noopener" style="display:none; font-size:0.85rem; font-weight:600;">View current file &#8599;</a>
-        <label>Employment contract / appointment</label>
+        <label>Employment contract</label>
         <input id="empContractFileInput" type="file" accept="application/pdf,image/*" onchange="handleWorkshopFilePick(event,'empContract')">
         <a id="empContractFileLink" href="#" target="_blank" rel="noopener" style="display:none; font-size:0.85rem; font-weight:600;">View current file &#8599;</a>
+        <label>Appointment letter</label>
+        <input id="empAppointmentFileInput" type="file" accept="application/pdf,image/*" onchange="handleWorkshopFilePick(event,'empAppointment')">
+        <div class="hint">The signed letter appointing this person to their role (Management Representative, technician, trainee…). Required for every employee.</div>
+        <a id="empAppointmentFileLink" href="#" target="_blank" rel="noopener" style="display:none; font-size:0.85rem; font-weight:600;">View current file &#8599;</a>
         <div class="hint" id="empSelfServiceNote" style="margin-top:10px;"></div>
         <div class="row" style="margin-top:16px;">
           <button class="btn secondary" onclick="showView('view-audit')">Cancel</button>
           <button class="btn" onclick="saveEmployeeCompliance()">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SERVICE ASSISTANT (admin) — an employee record with no app login ===== -->
+    <section id="view-service-assistant" class="view">
+      <div class="backbar"><button onclick="showView('view-audit')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="saFormTitle">Service assistant</h2></div>
+      <div class="card">
+        <div class="hint" style="margin-top:0;">Service assistants work under a technician and don't sign in to the app, so they're recorded here, with their appointment letter.</div>
+        <label>Name</label><input id="saName" placeholder="Full name">
+        <label>Designation</label><input id="saDesignation" placeholder="e.g. Service assistant">
+        <label style="margin-top:12px;">Workshop / branch</label><select id="saBranch"></select>
+        <label>Appointment date</label><input id="saAppointmentDate" type="date">
+        <label>Appointment letter</label>
+        <input id="saAppointmentFileInput" type="file" accept="application/pdf,image/*" onchange="handleWorkshopFilePick(event,'saAppointment')">
+        <a id="saAppointmentFileLink" href="#" target="_blank" rel="noopener" style="display:none; font-size:0.85rem; font-weight:600;">View current file &#8599;</a>
+        <label>ID document (photo or PDF)</label>
+        <input id="saIdFileInput" type="file" accept="application/pdf,image/*" onchange="handleWorkshopFilePick(event,'saId')">
+        <a id="saIdFileLink" href="#" target="_blank" rel="noopener" style="display:none; font-size:0.85rem; font-weight:600;">View current file &#8599;</a>
+        <label>Status</label>
+        <select id="saActive"><option value="yes">Employed</option><option value="no">No longer employed</option></select>
+        <div class="row" style="margin-top:16px;">
+          <button class="btn secondary" onclick="showView('view-audit')">Cancel</button>
+          <button class="btn" onclick="saveServiceAssistant()">Save</button>
         </div>
       </div>
     </section>
@@ -2097,7 +2157,7 @@ function setupRoleUI(){
     // in their app at all — this is the "completely separate" boundary.
     // Not part of this pricing model at all — always available, same as
     // before any pricing work touched this codebase.
-    document.getElementById('headerSub').textContent = 'Competent Person · ' + (currentProfile.name||'');
+    document.getElementById('headerSub').textContent = 'Site Responsible Person · ' + (currentProfile.name||'');
     if(bottomNav) bottomNav.style.display = 'none';
     return;
   }
@@ -2450,7 +2510,7 @@ async function openSiteForm(id){
   const competentListEl = document.getElementById('assignCompetentList');
   const activeCompetent = competentCache.filter(t=>t.active!==false);
   if(activeCompetent.length===0){
-    competentListEl.innerHTML = `<div class="hint">No active competent persons yet — add one from the Techs tab first.</div>`;
+    competentListEl.innerHTML = `<div class="hint">No active site responsible persons yet — add one from the Techs tab first.</div>`;
   } else {
     competentListEl.innerHTML = activeCompetent.map(t=>`
       <label class="tech-check" style="margin:0; text-transform:none; font-weight:400; color:var(--ink);">
@@ -2588,6 +2648,7 @@ async function loadCompanySettings(){
   const v = (id,key)=>{ const el=document.getElementById(id); if(el) el.value = companySettings[key]||''; };
   v('coName','name'); v('coReg','reg'); v('coAddress','address'); v('coPhone','phone'); v('coEmail','email');
   v('coSignatoryName','signatoryName'); v('coSignatoryTitle','signatoryTitle');
+  v('coMgmtRepName','managementRepName'); v('coMgmtRepSaqcc','managementRepSaqcc');
   const be = document.getElementById('coBackupEvery');
   if(be){
     be.value = String(companySettings.backupEveryMonths || 0);
@@ -2631,7 +2692,10 @@ const COMPANY_DOC_TYPES = {
   'bbbee-certificate': 'B-BBEE certificate',
   'other': 'Other'
 };
-const ROLE_LABEL = { admin:'Administrator', technician:'Technician', trainee:'Trainee', competent:'Competent Person' };
+// 'competent' is the client-side SANS 10105-1 monthly-check role. It is shown
+// as "Site Responsible Person" so it isn't confused with the SANS 1475
+// registered competent person, who is the technician.
+const ROLE_LABEL = { admin:'Administrator', technician:'Technician', trainee:'Trainee', competent:'Site Responsible Person' };
 
 // SANS 1475 Part 1:2025 clause register — one evidence record per clause,
 // stored in `sans1475Checklist` (doc id `${companyId}_${clause with dots as underscores}`).
@@ -2667,6 +2731,7 @@ const SANS1475_CLAUSES = [
   ['4.5','Gas supply (propellants) and pressure control system',{checklist:[
     ['secured','Propellant gas cylinders stored chained and upright'],
     ['regulators','Pressure regulators fitted and in test'],
+    ['releasevalve','Automatic pressure release valve rated 2 100 kPa installed in-line, before the shut-off valve and after the working gauge'],
     ['nonreturn','Non-return valves fitted where required'],
     ['hoses','Hoses correctly rated and visually inspected before use'],
     ['ventilated','Storage/control area adequately ventilated'],
@@ -2818,6 +2883,7 @@ const P2_CHK_COMPONENTS = {draft:true, checklist:[
   ['present','All component parts present and correctly assembled'],
   ['condition','No corrosion, cracking or damage to component parts'],
   ['operation','Moving parts operate freely and smoothly'],
+  ['lugpawl','Hydrants: lug / pawl assembly operates correctly'],
   ['replaced','Defective or worn parts replaced']
 ]};
 const P2_CHK_CONTROL = {draft:true, checklist:[
@@ -2828,6 +2894,9 @@ const P2_CHK_CONTROL = {draft:true, checklist:[
 ]};
 const P2_CHK_SEALS = {draft:true, checklist:[
   ['renewed','Seals, washers and O-rings inspected and renewed where required'],
+  ['lipseal','Lip seal washers checked and renewed where worn'],
+  ['glands','Glands checked — no leaks, packing adjusted or renewed'],
+  ['clack','Clack washers seat and seal correctly'],
   ['fitted','Seals correctly seated'],
   ['leaktest','No leakage under water pressure']
 ]};
@@ -2839,13 +2908,24 @@ const P2_CHK_SEALING = {draft:true, checklist:[
 const P2_CHK_SUPPLY = {draft:true, checklist:[
   ['available','Water supply available at the unit'],
   ['isolating','Isolating valve open and accessible'],
-  ['flow','Flow and pressure confirmed at the outlet'],
+  ['flow','Flow and pressure confirmed at the outlet — static water pressure recorded in kPa (pass / fail)'],
   ['clear','Supply line free of obstruction']
 ]};
 const SANS1475_P2_CLAUSES = [
   ['4.1','Facilities'],
   ['4.2','Training of staff'],
-  ['4.3','Protection of workmen'],
+  // Safe work practices for hose reels and hydrants (the auditor found none).
+  // Part 2 has no separate safe-working-practices clause, so they sit under
+  // Protection of workmen.
+  ['4.3','Protection of workmen',{draft:true, checklist:[
+    ['isolate','Water supply isolated and the unit drained / depressurised before any part is dismantled'],
+    ['ppe','Correct PPE worn — safety boots, gloves and eye protection'],
+    ['flowtest','Flow tests directed safely: hose and branch pipe held or secured, discharge away from people, electrical equipment and traffic'],
+    ['slip','Wet floors and run-off controlled; warning signs placed'],
+    ['traffic','Underground hydrants: work area coned off from vehicles and pedestrians; chamber cover lifted with the correct key and lifting technique'],
+    ['confined','Chambers are not entered; if entry is ever needed, it is treated as confined-space work'],
+    ['restore','Supply restored, unit left charged and ready for use, and the site told before leaving']
+  ]}],
   ['5','Requirements for reconditioning',SANS1475_HEADING],
   ['5.1','Reconditioning'],
   ['5.2','Extent of Reconditioning'],
@@ -2966,28 +3046,29 @@ const SANS1475_ALL_CLAUSES = SANS1475_CLAUSES.concat(SANS1475_A_CLAUSES, SANS147
    records stay reachable and come back into scope if the facility is re-ticked.
    Administration / office is always on, so it isn't stored. */
 const FACILITIES = [
-  ['workshop','Extinguisher workshop','maintenance premises, powder storage, labelling'],
+  ['workshop','Permanent workshop','maintenance premises at a physical address, powder storage, labelling — always required'],
   ['pressuretest','Pressure test area','pressure testing of extinguisher cylinders'],
   ['charging','Charging / filling area','recharging with extinguishing medium and propellant'],
   ['reconditioning','Reconditioning','stripping down and reconditioning extinguishers'],
   ['hosereels','Fire hose reels','maintenance and reconditioning (SANS 1475 Part 2)'],
   ['aghydrants','Above-ground hydrants','maintenance and reconditioning (SANS 1475 Part 2)'],
-  ['ughydrants','Underground hydrants','maintenance and reconditioning (SANS 1475 Part 2)'],
-  ['siteservicing','Site maintenance only','maintenance at client premises from maintenance vehicles, with no workshop of your own']
+  ['ughydrants','Underground hydrants','maintenance and reconditioning (SANS 1475 Part 2)']
 ];
+// A permanent workshop is mandatory — a mobile workshop can be added to it but
+// never replace it — so 'workshop' is always in scope and isn't a checkbox.
+// (The old "Site maintenance only, no workshop of your own" facility was
+// removed for that reason; a stored siteservicing flag is simply ignored.)
+const ALWAYS_ON_FACILITIES = ['workshop'];
 const FACILITY_NAME = Object.fromEntries(FACILITIES.map(([k,name])=>[k,name]));
 const FACILITY_KEYS = FACILITIES.map(f=>f[0]);
-// Site servicing is for businesses with no workshop of their own, so it is
-// mutually exclusive with these (the Company profile checklist enforces that).
-// It can still be combined with the Part 2 hose reel / hydrant facilities.
 const P1_PREMISES_FACILITIES = ['workshop','pressuretest','charging','reconditioning'];
 const P2_FACILITIES = ['hosereels','aghydrants','ughydrants'];
-// Anyone who services extinguishers, in a workshop or on site.
-const SANS1475_OPERATIONAL_FACILITIES = P1_PREMISES_FACILITIES.concat('siteservicing');
+// Anyone who services extinguishers — always from a permanent workshop.
+const SANS1475_OPERATIONAL_FACILITIES = P1_PREMISES_FACILITIES;
 // Audit sub-tabs that depend on a facility (any one of the listed is enough).
 // Documents and Employees apply to every business, so they aren't listed.
 const COMPANY_TAB_FACILITIES = {
-  vehicles: ['workshop','siteservicing'],
+  vehicles: ['workshop'],
   workshops: P1_PREMISES_FACILITIES,
   calibration: ['pressuretest','charging'],
   tools: FACILITY_KEYS,
@@ -2998,7 +3079,7 @@ const COMPANY_TAB_FACILITIES = {
   docsreg: null   // documents and complaints apply to every business
 };
 function facilitiesDeclared(){ return !!(companySettings && companySettings.facilities); }
-function hasFacility(k){ return !facilitiesDeclared() || !!companySettings.facilities[k]; }
+function hasFacility(k){ return ALWAYS_ON_FACILITIES.includes(k) || !facilitiesDeclared() || !!companySettings.facilities[k]; }
 function facilitiesInScope(anyOf){ return !anyOf || anyOf.some(hasFacility); }
 function facilityNames(anyOf){ return anyOf.map(k=>FACILITY_NAME[k]).join(' or '); }
 function companyTabInScope(tab){ return facilitiesInScope(COMPANY_TAB_FACILITIES[tab]); }
@@ -3011,7 +3092,7 @@ function sans1475RequiredFacilities(key){
   const under = root => k===root || k.startsWith(root+'.');
   if(sans1475IsAnnex(key)){
     // Personnel, documentation and organisation apply to every business.
-    if(k==='A.6.4' || under('A.8.2')) return ['workshop','siteservicing'];   // vehicles
+    if(k==='A.6.4' || under('A.8.2')) return ['workshop'];   // vehicles
     if(under('A.4') || under('A.5') || under('A.6') || under('A.8')) return SANS1475_OPERATIONAL_FACILITIES;
     return null;
   }
@@ -3022,7 +3103,7 @@ function sans1475RequiredFacilities(key){
     return P2_FACILITIES;
   }
   if(k==='4.2' || k==='4.10') return null;   // training and employees (designations, delegates) apply to every business with staff
-  if(k==='4.6') return ['workshop','siteservicing'];
+  if(k==='4.6') return ['workshop'];
   if(under('4.3') || under('5.3')) return ['pressuretest'];
   if(under('4.5') || under('4.8') || under('5.5')) return ['charging'];
   if(under('5.1') || k==='5.4') return ['reconditioning'];
@@ -3039,30 +3120,16 @@ function renderFacilitiesCard(){
   const card = document.getElementById('coFacilitiesCard');
   if(!card) return;
   card.style.display = hasAuditPack() ? 'block' : 'none';
-  renderCheckboxList('coFacilitiesList', FACILITIES.map(([k,name,desc])=>[k, `${name} — ${desc}`]), (companySettings && companySettings.facilities) || {});
-  document.getElementById('coFacilitiesList').onchange = onFacilityToggle;
+  const choosable = FACILITIES.filter(([k])=>!ALWAYS_ON_FACILITIES.includes(k));
+  renderCheckboxList('coFacilitiesList', choosable.map(([k,name,desc])=>[k, `${name} — ${desc}`]), (companySettings && companySettings.facilities) || {});
   document.getElementById('coFacilitiesStatus').textContent = facilitiesDeclared()
     ? 'Facilities declared. Changing them updates the Audit section straight away.'
     : 'Not declared yet — until you save, the Audit section shows every clause.';
 }
-// Site servicing (no workshop) and the workshop facilities can't both be true:
-// ticking one clears the other, and the toast says why.
-function onFacilityToggle(e){
-  const input = e.target;
-  if(!input || !input.checked) return;
-  const k = input.dataset.k;
-  const clash = k==='siteservicing' ? P1_PREMISES_FACILITIES : (P1_PREMISES_FACILITIES.includes(k) ? ['siteservicing'] : []);
-  let cleared = false;
-  clash.forEach(c=>{
-    const other = document.querySelector(`#coFacilitiesList input[data-k="${c}"]`);
-    if(other && other.checked){ other.checked = false; other.closest('.chk').classList.remove('on'); cleared = true; }
-  });
-  if(cleared) toast(k==='siteservicing' ? 'Site maintenance is for businesses with no workshop — workshop facilities unticked' : 'You have a workshop — Site maintenance only unticked');
-}
 async function saveFacilities(){
   const ticked = collectCheckboxList('coFacilitiesList');
   const facilities = {};
-  FACILITY_KEYS.forEach(k=>{ facilities[k] = !!ticked[k]; });
+  FACILITY_KEYS.forEach(k=>{ facilities[k] = ALWAYS_ON_FACILITIES.includes(k) || !!ticked[k]; });
   if(!FACILITY_KEYS.some(k=>facilities[k]) && !confirm('No facilities ticked — every facility-dependent Audit clause and tab will show as Not applicable. Continue?')) return;
   const payload = { facilities, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
   try{
@@ -3476,17 +3543,38 @@ function renderBranches(){
   </div>`).join('');
 }
 
+// An appointment letter is either uploaded by an admin on the employee record
+// (appointmentLetterFileURL) or, for a Site Responsible Person, captured by
+// the person themselves at profile completion (appointmentLetterPhotoURL).
+function appointmentLetterURL(s){ return (s && (s.appointmentLetterFileURL || s.appointmentLetterPhotoURL)) || ''; }
+function employeeHasDoc(s, field){ return field==='appointment' ? !!appointmentLetterURL(s) : !!s[field]; }
+// Every employee needs an appointment letter (auditor: Management
+// Representative, technicians, trainees and service assistants alike).
 function employeeExpectedDocs(s){
-  const need = [['idDocumentPhotoURL','ID document']];
+  const need = [['idDocumentPhotoURL','ID document'], ['appointment','Appointment letter']];
   if(s.role==='technician'){ need.push(['saqccCardPhotoURL','SAQCC card'], ['medicalCertPhotoURL','Medical']); }
   else if(s.role==='trainee'){ need.push(['trainingCertificatePhotoURL','Training certificate']); }
-  else if(s.role==='competent'){ need.push(['appointmentLetterPhotoURL','Appointment letter']); }
   return need;
 }
+// The SANS 1475 registered competent persons are the technicians (SAQCC
+// registered) — not the client-side Site Responsible Person role.
+function registeredCompetentPersons(){ return allStaffCache.filter(s=>s.active!==false && s.role==='technician'); }
+// What a person is qualified as, for the "qualifications" column the auditor
+// asked for: a technician is a registered competent person (SAQCC), a trainee
+// a registered trainee.
+function employeeQualification(s){
+  if(s.role==='technician') return 'Registered competent person — SAQCC (Fire) technician';
+  if(s.role==='trainee') return 'Registered trainee — SAQCC (Fire)';
+  return ROLE_LABEL[s.role] || s.role || '';
+}
+function registeredCompetentPersonsHTML(){
+  const list = registeredCompetentPersons();
+  return list.length ? list.map(s=>escapeHtml(s.name||'') + ' — ' + (s.saqcc ? escapeHtml(s.saqcc) : 'SAQCC no. not on file')).join('; ') : 'None recorded';
+}
 // The Employees record section can be narrowed by the row that opened it:
-// 'competent' | 'trainee' | 'delegations'; null = everyone.
+// 'technician' | 'trainee' | 'delegations'; null = everyone.
 let employeesFilter = null;
-const EMPLOYEES_FILTER_TITLE = { competent:'Registered competent persons', trainee:'Registered trainees', delegations:'Delegations — who is in charge when someone is absent' };
+const EMPLOYEES_FILTER_TITLE = { technician:'Registered competent persons (technicians)', trainee:'Registered trainees', delegations:'Delegations — who is in charge when someone is absent' };
 function openEmployeesSection(filter){
   employeesFilter = filter || null;
   renderEmployeeCompliance();
@@ -3497,6 +3585,7 @@ function openEmployeesSection(filter){
 function employeesCoveredBy(id){ return allStaffCache.filter(x=>x.active!==false && x.delegateId===id); }
 function renderEmployeeCompliance(){
   renderCategoryTable('employeeCategoryTable', EMPLOYEE_CATEGORY_ROWS);
+  renderServiceAssistants();
   const wrap = document.getElementById('employeeComplianceList');
   if(!wrap) return;
   document.getElementById('employeesSectionTitle').textContent = EMPLOYEES_FILTER_TITLE[employeesFilter] || 'All employees';
@@ -3512,7 +3601,7 @@ function renderEmployeeCompliance(){
   if(sorted.length===0){ wrap.innerHTML = `<div class="empty">Nobody here yet.</div>`; return; }
   wrap.innerHTML = sorted.map(s=>{
     const need = employeeExpectedDocs(s);
-    const missing = need.filter(([f])=> !s[f]).length;
+    const missing = need.filter(([f])=> !employeeHasDoc(s, f)).length;
     const inactive = s.active === false;
     let right = inactive
       ? `<span class="pill" style="margin:0;">Deactivated</span>`
@@ -3706,17 +3795,19 @@ const SL = {
   employees(){ const n = slActiveStaff().length; return slStat(n>0, slPlural(n,'active employee')+' on file'); },
   designations(){ const all = slActiveStaff(), n = all.filter(s=>s.designation).length; return slStat(n>0, `${n} of ${all.length} employees have a designation set`); },
   saqcc(){ const tech = slActiveStaff().filter(s=>s.role!=='admin'), n = tech.filter(s=>s.saqcc).length; return slStat(n>0, `${n} of ${tech.length} technical staff have a SAQCC number`); },
-  competent(){ const n = slActiveStaff().filter(s=>s.role==='competent').length; return slStat(n>0, slPlural(n,'registered competent person')); },
+  // The registered competent persons are the technicians.
+  competent(){ const list = registeredCompetentPersons(), n = list.length, a = list.filter(s=>appointmentLetterURL(s)).length;
+    return slStat(n>0, `${slPlural(n,'registered competent person')} (technicians), ${a} with an appointment letter`); },
   trainees(){ const n = slActiveStaff().filter(s=>s.role==='trainee').length; return slStat(n>0, slPlural(n,'registered trainee')); },
   // Hand tools and maintenance equipment = workshop + maintenance vehicle tools.
   tools(){ const w = toolsCache.filter(t=>toolGroup(t)==='workshop').length, v = toolsCache.filter(t=>toolGroup(t)==='technician').length;
     return slStat(w+v>0, `${slPlural(w,'workshop tool')}, ${slPlural(v,'maintenance vehicle tool')} registered`); },
-  // Reference instruments are the mass pieces only.
-  calibration(){ const n = calCertsCache.filter(c=>isMassPieceType(c.instrumentType)).length; return slStat(n>0, slPlural(n,'mass-piece calibration certificate')+' on file'); },
+  // Calibration: mass pieces, master gauges and other items sent to the lab.
+  calibration(){ const n = calCertsCache.filter(c=>isCalibratedInstrumentType(c.instrumentType)).length; return slStat(n>0, slPlural(n,'calibration certificate')+' on file'); },
   // Production control equipment and reference instruments.
-  productionControl(){ const p = toolsCache.filter(t=>toolGroup(t)==='production').length, c = calCertsCache.filter(x=>isMassPieceType(x.instrumentType)).length;
-    return slStat(p>0 && c>0, `${slPlural(p,'production tool')} registered, ${slPlural(c,'mass-piece calibration certificate')} on file`); },
-  toolsAndCalibration(){ const t = toolsCache.length, c = calCertsCache.filter(x=>isMassPieceType(x.instrumentType)).length; return slStat(t>0 && c>0, `${slPlural(t,'tool')} registered, ${slPlural(c,'mass-piece calibration certificate')} on file`); },
+  productionControl(){ const p = toolsCache.filter(t=>toolGroup(t)==='production').length, c = calCertsCache.filter(x=>isCalibratedInstrumentType(x.instrumentType)).length;
+    return slStat(p>0 && c>0, `${slPlural(p,'production tool')} registered, ${slPlural(c,'calibration certificate')} on file`); },
+  toolsAndCalibration(){ const t = toolsCache.length, c = calCertsCache.filter(x=>isCalibratedInstrumentType(x.instrumentType)).length; return slStat(t>0 && c>0, `${slPlural(t,'tool')} registered, ${slPlural(c,'calibration certificate')} on file`); },
   vehicles(){ const n = vehiclesCache.length; return slStat(n>0, slPlural(n,'vehicle')+' registered'); },
   vehiclePurpose(purpose){ return ()=>{ const n = vehiclesCache.filter(v=>v.purpose===purpose).length; return slStat(n>0, slPlural(n, vehiclePurposeLabel(purpose).toLowerCase())+' registered'); }; },
   vehiclesManaged(){ const n = vehiclesCache.length, m = vehiclesCache.filter(v=>v.licenceDiskExpiry && v.roadworthyDate).length; return slStat(n>0 && m===n, `${m} of ${n} vehicles have licence and roadworthy dates`); },
@@ -3765,13 +3856,13 @@ const SANS1475_LINKS = {
              status:()=>{ const d = SL.designations(), t = slDocsCovering('A-2').length; return slStat(d.documented || t>0, `${d.text}; ${slPlural(t,'document')} tagged`); } },
   'A-3.1': { record:'Employees', hint:'Every person on the company’s books is recorded once, under Employees.', buttons:[SL_BTN.employees], status:SL.employees },
   'A-3.2': { record:'Employees', hint:'Registered persons are identified by the SAQCC number and registration details on their employee record.', buttons:[SL_BTN.employees, SL_BTN.employeeSummary], status:SL.saqcc },
-  'A-3.3.1':{ record:'Employees', hint:'Registered competent persons, with their designation, appointments and delegate, are recorded under Employees.', buttons:[SL_BTN.employees, SL_BTN.employeeSummary], status:SL.competent },
+  'A-3.3.1':{ record:'Employees', hint:'The registered competent persons are the technicians (SAQCC registered). Each one’s SAQCC card, appointment letter, designation and delegate are recorded under Employees.', buttons:[SL_BTN.employees, SL_BTN.employeeSummary], status:SL.competent },
   'A-3.3.2':{ record:'Trainees', hint:'Registered trainees, their supervisor and registration dates are recorded under Trainees.', buttons:[SL_BTN.trainees, SL_BTN.employees], status:SL.trainees },
   'A-3.4': { record:'Trainee logbooks', hint:'On-the-job training is evidenced by each trainee’s logbook, competency record and sign-offs under Trainees.', buttons:[SL_BTN.trainees, SL_BTN.trainingReport], status:SL.trainees },
   'A-3.5': { record:'Employees', hint:'The printable employee summary is the register of technical personnel.', buttons:[SL_BTN.employeeSummary, SL_BTN.employees], status:SL.employees },
   'A-4':   { record:'Materials & components log', hint:'Components are logged with the extinguishing mediums in the materials & components log (clause 4.4).', buttons:[SL_BTN.materials], status:SL.register('4.4','entry','entries') },
   'A-5.1': { record:'Tools', hint:'Hand tools and maintenance equipment — the Workshop tools and Maintenance vehicle tools — are registered and checked under the Tools tab.', buttons:[SL_BTN.tools], status:SL.tools },
-  'A-5.2': { record:'Production tools, calibration & weekly verification', hint:'Production control equipment (scales and gauges) is registered as Production tools and verified on the weekly verification log. The reference instruments — the mass pieces — are evidenced by their annual calibration certificates.', buttons:[SL_BTN.tools, SL_BTN.calibration, SL_BTN.verification], status:SL.productionControl },
+  'A-5.2': { record:'Production tools, calibration & weekly verification', hint:'Production control equipment (scales and working gauges) is registered as Production tools and verified on the weekly verification log. The mass pieces, master gauges and any other item sent for calibration are evidenced by their annual calibration certificates.', buttons:[SL_BTN.tools, SL_BTN.calibration, SL_BTN.verification], status:SL.productionControl },
   // Final inspection is evidenced either by the final-inspection step on the
   // reconditioning jobs or, for a business that doesn't recondition, by its
   // final inspection procedure uploaded to the Documents register.
@@ -3785,16 +3876,16 @@ const SANS1475_LINKS = {
            } },
   'A-6.4': { record:'Vehicles', hint:'Transportation of pressurizing cylinders is evidenced on the vehicle records.', buttons:[SL_BTN.vehicles], status:SL.vehicles },
   'A-7.3': { record:'Documents register', hint:'Document control is shown by giving each document in the Documents register a reference number, version and issue date.', buttons:[SL_BTN.docs], status:SL.documentControl },
-  'A-8.1': { record:'Tools & calibration', hint:'Workshop tools, maintenance vehicle tools and production tools are recorded under Tools; the mass pieces under Calibration.', buttons:[SL_BTN.tools, SL_BTN.calibration, SL_BTN.verification], status:SL.toolsAndCalibration },
+  'A-8.1': { record:'Tools & calibration', hint:'Workshop tools, maintenance vehicle tools and production tools are recorded under Tools; the mass pieces, master gauges and other items sent for calibration under Calibration.', buttons:[SL_BTN.tools, SL_BTN.calibration, SL_BTN.verification], status:SL.toolsAndCalibration },
   'A-8.2.1':{ record:'Vehicles', hint:'Every vehicle used for reconditioning work is recorded once under Vehicles.', buttons:[SL_BTN.vehicles], status:SL.vehicles },
   'A-8.2.2.1':{ record:'Vehicles', hint:'Delivery vehicles are vehicles with the purpose “Delivery vehicle”. Mark this clause Not applicable if you have none.', buttons:[SL_BTN.vehicles], status:SL.vehiclePurpose('delivery') },
   'A-8.2.3':{ record:'Vehicles', hint:'Maintenance vehicles are vehicles with the purpose “Maintenance vehicle”. Mark this clause Not applicable if you have none.', buttons:[SL_BTN.vehicles], status:SL.vehiclePurpose('maintenance') },
-  'A-8.2.4':{ record:'Vehicles', hint:'Mobile workshops are vehicles with the purpose “Mobile workshop”, with their SABS approval reference, expiry and letter. Mark this clause Not applicable if you have none.', buttons:[SL_BTN.vehicles], status:SL.vehiclePurpose('mobileworkshop') },
+  'A-8.2.4':{ record:'Vehicles', hint:'Mobile workshops are vehicles with the purpose “Mobile workshop”, with their SABS approval reference, expiry and letter. A mobile workshop is only ever in addition to the permanent workshop — it can never replace it. Mark this clause Not applicable if you have none.', buttons:[SL_BTN.vehicles], status:SL.vehiclePurpose('mobileworkshop') },
   'A-8.2.5':{ record:'Vehicles', hint:'Management of vehicles is shown by each vehicle’s assigned technician, licence disk expiry and last roadworthy date.', buttons:[SL_BTN.vehicles], status:SL.vehiclesManaged },
   // ---- Part 2:2024 (hose reels and hydrants)
   'P2-4.1':{ record:'Facilities checklist', hint:'Facilities are checked once, under Part 1 clause 4.1, and that checklist serves this clause too.', buttons:[SL_BTN.facilities], status:SL.clauseDocumented(['4.1']) },
   'P2-4.2':{ record:'Employees & training', hint:'Training and toolbox-talk records already live in their own tabs — open them directly rather than duplicating them here.', buttons:[SL_BTN.talks, SL_BTN.trainingReport, SL_BTN.employees], status:SL.employees },
-  'P2-4.3':{ record:'PPE register', hint:'Protective equipment is logged once, in the PPE register under Part 1 clause 4.9.', buttons:[SL_BTN.ppe], status:SL.register('4.9','PPE item') },
+  'P2-4.3':{ record:'Safe work practices checklist and PPE register', hint:'Tick the safe work practices for hose reel and hydrant work in this clause’s checklist. Protective equipment is logged once, in the PPE register under Part 1 clause 4.9.', buttons:[SL_BTN.ppe], status:SL.register('4.9','PPE item') },
   'P2-5.1':{ record:'Reconditioning jobs', hint:'Hose reels and hydrants are reconditioned as jobs in the same reconditioning register as extinguishers — choose “Fire hose reel” or “Fire hydrant” as the type.', buttons:[SL_BTN.jobs, SL_BTN.reconReport], status:SL.hoseHydrantJobs },
   'P2-5.4':{ record:'Conversion & modification register', hint:'Modifications are logged in the conversion & modification register under Part 1 clause 5.1.6.', buttons:[SL_BTN.modifications], status:SL.register('5.1.6','entry','entries') },
   'P2-5.5':{ record:'Condemned units', hint:'Rejected hose reels and hydrants are recorded as condemned units when they are inspected — nothing to type here.', buttons:[SL_BTN.condemned], status:SL.auto('generated from your inspection records') },
@@ -3956,7 +4047,11 @@ const EMPLOYEE_DOC_FIELDS = {
 function employeeDocs(roles, kinds){
   const out = [];
   allStaffCache.filter(s=>s.active!==false && (!roles || roles.includes(s.role))).forEach(s=>{
-    kinds.forEach(k=>{ const [field, label] = EMPLOYEE_DOC_FIELDS[k]; if(s[field]) out.push({ label:`${s.name||'Employee'} — ${label}`, url:s[field] }); });
+    kinds.forEach(k=>{
+      const [field, label] = EMPLOYEE_DOC_FIELDS[k];
+      const url = k==='appointment' ? appointmentLetterURL(s) : s[field];
+      if(url) out.push({ label:`${s.name||'Employee'} — ${label}`, url });
+    });
   });
   return out;
 }
@@ -3993,10 +4088,10 @@ const EMPLOYEE_CATEGORY_ROWS = [
   employeeRow('A-3.4', ['A-3.4'], null, [], null, { open:"openModuleView('view-trainees')", openLabel:'Open trainees' }),
   employeeRow('A-3.5', ['A-3.5'], null, [], null, { open:'openEmployeeSummaryReport()', openLabel:'Print register' }),
   { heading:'A-3.3' },
-  employeeRow('A-3.3.1', ['A-3.3.1'], 'competent', ['appointment','saqcc'], ['competent']),
-  employeeRow('A-3.3.2', ['A-3.3.2'], 'trainee', ['training'], ['trainee']),
-  employeeRow('4.10', ['4.10','A-3.3'], 'delegations', ['appointment'], null, { title:'Employees — designation, authorities, delegate (who is in charge when absent) and COIDA letter of good standing', status:SL.employeesClause,
-    autoDocs:()=>employeeDocs(null, ['appointment']).concat(coidaDocs()) })
+  employeeRow('A-3.3.1', ['A-3.3.1'], 'technician', ['appointment','saqcc'], ['technician']),
+  employeeRow('A-3.3.2', ['A-3.3.2'], 'trainee', ['training','appointment'], ['trainee']),
+  employeeRow('4.10', ['4.10','A-3.3'], 'delegations', ['appointment'], null, { title:'Employees — designation, authorities, appointment letters, delegate (who is in charge when absent) and COIDA letter of good standing', status:SL.employeesClause,
+    autoDocs:()=>employeeDocs(null, ['appointment']).concat(serviceAssistantDocs(), coidaDocs()) })
 ];
 
 // Tools & equipment category: hand tools, and the production control equipment
@@ -4015,7 +4110,7 @@ function calibrationDocs(){
 const TOOLS_CATEGORY_ROWS = [
   { heading:'A-5' },
   { key:'A-5.1', title:'Hand tools and maintenance equipment — workshop and maintenance vehicle tools', standards:['A-5.1','A-8.1'], open:'openToolsSection()', openLabel:'Open tools' },
-  { key:'A-5.2', title:'Production control equipment and reference instruments — production tools and mass pieces', standards:['A-5.2','A-8.1','5.3.4'], open:goTab('calibration'), openLabel:'Open calibration',
+  { key:'A-5.2', title:'Production control equipment and reference instruments — production tools, mass pieces and master gauges', standards:['A-5.2','A-8.1','5.3.4'], open:goTab('calibration'), openLabel:'Open calibration',
     also:[{ label:'Open tools', onclick:'openToolsSection()' }, SL_BTN.verification], autoDocs:calibrationDocs },
   { heading:'A-8' },
   { key:'A-8.1', standards:['A-8.1','A-5.1','A-5.2'], open:'openToolsSection()', openLabel:'Open tools',
@@ -4094,7 +4189,8 @@ const FACILITIES_CATEGORY_ROWS = [
   checklistRow('4.8.1'),
   { headingText:'Health and safety' },
   { key:'4.9', title:'Protection of workmen — PPE register', standards:['4.9','P2-4.3'],
-    open:"openSans1475Form('4.9')", openLabel:'Open PPE register', status:SL.register('4.9','PPE item') }
+    open:"openSans1475Form('4.9')", openLabel:'Open PPE register', status:SL.register('4.9','PPE item') },
+  checklistRow('P2-4.3', { title:'Safe work practices — hose reels and hydrants', standards:['P2-4.3'] })
 ];
 
 // Labels & marking category. Label photos are uploaded once, in the 6.1
@@ -4864,11 +4960,12 @@ function openEmployeeCompliance(id){
   onEmpDelegateChange();
   const covers = employeesCoveredBy(id).map(x=>x.name);
   document.getElementById('empCoversFor').textContent = covers.length ? `${s.name||'This person'} is the delegate for: ${covers.join(', ')}.` : '';
-  ['empIdFileInput','empMedicalFileInput','empContractFileInput'].forEach(x=> document.getElementById(x).value = '');
+  ['empIdFileInput','empMedicalFileInput','empContractFileInput','empAppointmentFileInput'].forEach(x=> document.getElementById(x).value = '');
   setFileLink('empIdFileLink', s.idDocumentPhotoURL);
   setFileLink('empMedicalFileLink', s.medicalCertPhotoURL);
   setFileLink('empContractFileLink', s.employmentContractFileURL);
-  const selfDocs = { technician:'SAQCC card', trainee:'training certificate', competent:'appointment letter' }[s.role];
+  setFileLink('empAppointmentFileLink', appointmentLetterURL(s));
+  const selfDocs = { technician:'SAQCC card', trainee:'training certificate' }[s.role];
   document.getElementById('empSelfServiceNote').textContent = selfDocs
     ? `The ${selfDocs} and profile photo are captured by the employee themselves in "Complete your profile" and shown on the Trainees → Sign-off verification screen — they're not edited here.`
     : '';
@@ -4883,7 +4980,7 @@ function empDelegateIsTrainee(){
 }
 function onEmpDelegateChange(){
   const d = empDelegateIsTrainee();
-  document.getElementById('empDelegateWarn').textContent = d ? `⚠ ${d.name||'This person'} is a trainee. A trainee shouldn't normally be left in charge — choose a technician or competent person if you can.` : '';
+  document.getElementById('empDelegateWarn').textContent = d ? `⚠ ${d.name||'This person'} is a trainee. A trainee shouldn't normally be left in charge — choose a technician or another qualified employee if you can.` : '';
 }
 async function saveEmployeeCompliance(){
   if(!editingEmployeeId) return;
@@ -4899,7 +4996,10 @@ async function saveEmployeeCompliance(){
   };
   try{
     const base = `company-files/${currentCompanyId}/employees/${editingEmployeeId}`;
-    if(workshopPendingFiles.empId || workshopPendingFiles.empMedical || workshopPendingFiles.empContract) toast('Uploading…');
+    if(workshopPendingFiles.empId || workshopPendingFiles.empMedical || workshopPendingFiles.empContract || workshopPendingFiles.empAppointment) toast('Uploading…');
+    if(workshopPendingFiles.empAppointment){
+      update.appointmentLetterFileURL = await uploadWorkshopFile(workshopPendingFiles.empAppointment, `${base}/appointment-letter.${fileExt(workshopPendingFiles.empAppointment)}`);
+    }
     if(workshopPendingFiles.empId){
       update.idDocumentPhotoURL = await uploadWorkshopFile(workshopPendingFiles.empId, `${base}/id-document.${fileExt(workshopPendingFiles.empId)}`);
     }
@@ -4914,6 +5014,90 @@ async function saveEmployeeCompliance(){
     showView('view-audit');
   }catch(e){ toast('Error: ' + e.message); }
 }
+/* ---- Service assistants ----
+   Employees with no app login, so they have no technicians doc. Kept as a
+   small array on settings/{companyId}.serviceAssistants (admin-writable per
+   firestore.rules — no rules change needed). Only names, designation and
+   dates live there, since every company member can read settings; the ID
+   copy and appointment letter are files under company-files/, which only the
+   company's admins can read. */
+function serviceAssistants(){ return (companySettings && companySettings.serviceAssistants) || []; }
+function activeServiceAssistants(){ return serviceAssistants().filter(a=>a.active!==false); }
+function serviceAssistantDocs(){
+  const out = [];
+  activeServiceAssistants().forEach(a=>{
+    if(a.appointmentLetterFileURL) out.push({ label:`${a.name||'Service assistant'} — appointment letter`, url:a.appointmentLetterFileURL });
+  });
+  return out;
+}
+function renderServiceAssistants(){
+  const wrap = document.getElementById('serviceAssistantsList');
+  if(!wrap) return;
+  const list = [...serviceAssistants()].sort((a,b)=>(a.active===false)-(b.active===false) || (a.name||'').localeCompare(b.name||''));
+  if(!list.length){ wrap.innerHTML = `<div class="empty">No service assistants recorded.</div>`; return; }
+  wrap.innerHTML = list.map(a=>{
+    const inactive = a.active===false;
+    const missing = [a.appointmentLetterFileURL, a.idDocumentFileURL].filter(x=>!x).length;
+    const right = inactive ? `<span class="pill" style="margin:0;">No longer employed</span>`
+      : (missing ? `<span class="pill due" style="margin:0;">${missing} missing</span>` : `<span class="pill pass" style="margin:0;">Complete</span>`);
+    return `<div class="card tech-card" onclick="openServiceAssistantForm('${escapeHtml(a.id)}')" style="cursor:pointer;${inactive?'opacity:0.55;':''}">
+      <div>
+        <div class="name">${escapeHtml(a.name||'')}</div>
+        <div class="meta">${escapeHtml([a.designation || 'Service assistant', a.branchId ? branchName(a.branchId) : ''].filter(Boolean).join(' · '))}</div>
+      </div>
+      ${right}
+    </div>`;
+  }).join('');
+}
+let editingServiceAssistantId = null;
+function openServiceAssistantForm(id){
+  editingServiceAssistantId = id || null;
+  workshopPendingFiles = {};
+  const a = id ? serviceAssistants().find(x=>x.id===id) : null;
+  document.getElementById('saFormTitle').textContent = a ? (a.name || 'Service assistant') : 'New service assistant';
+  document.getElementById('saName').value = a ? (a.name||'') : '';
+  document.getElementById('saDesignation').value = a ? (a.designation||'') : 'Service assistant';
+  fillBranchSelect('saBranch', a ? a.branchId : '');
+  document.getElementById('saAppointmentDate').value = a ? (a.appointmentDate||'') : '';
+  document.getElementById('saActive').value = (a && a.active===false) ? 'no' : 'yes';
+  ['saAppointmentFileInput','saIdFileInput'].forEach(x=> document.getElementById(x).value = '');
+  setFileLink('saAppointmentFileLink', a && a.appointmentLetterFileURL);
+  setFileLink('saIdFileLink', a && a.idDocumentFileURL);
+  showView('view-service-assistant');
+}
+async function saveServiceAssistant(){
+  const name = document.getElementById('saName').value.trim();
+  if(!name){ toast('Enter a name'); return; }
+  const id = editingServiceAssistantId || db.collection('settings').doc().id;
+  const existing = serviceAssistants().find(x=>x.id===id) || {};
+  const rec = Object.assign({}, existing, {
+    id, name,
+    designation: document.getElementById('saDesignation').value.trim(),
+    branchId: document.getElementById('saBranch').value || '',
+    appointmentDate: document.getElementById('saAppointmentDate').value || '',
+    active: document.getElementById('saActive').value !== 'no'
+  });
+  try{
+    const base = `company-files/${currentCompanyId}/service-assistants/${id}`;
+    if(workshopPendingFiles.saAppointment || workshopPendingFiles.saId) toast('Uploading…');
+    if(workshopPendingFiles.saAppointment){
+      rec.appointmentLetterFileURL = await uploadWorkshopFile(workshopPendingFiles.saAppointment, `${base}/appointment-letter.${fileExt(workshopPendingFiles.saAppointment)}`);
+    }
+    if(workshopPendingFiles.saId){
+      rec.idDocumentFileURL = await uploadWorkshopFile(workshopPendingFiles.saId, `${base}/id-document.${fileExt(workshopPendingFiles.saId)}`);
+    }
+    // Re-read before writing so a save from another device isn't overwritten.
+    const fresh = await db.collection('settings').doc(currentCompanyId).get();
+    const current = (fresh.exists && fresh.data().serviceAssistants) || [];
+    const next = current.filter(x=>x.id!==id).concat(rec);
+    await db.collection('settings').doc(currentCompanyId).set({ serviceAssistants: next, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, {merge:true});
+    companySettings = Object.assign({}, companySettings, { serviceAssistants: next });
+    toast('Saved');
+    showView('view-audit');
+    renderEmployeeCompliance();
+  }catch(e){ toast('Error: ' + e.message); }
+}
+
 // SANS 1475 clause 4.10 "People" — a point-in-time roster of who holds what
 // designation/authority and who covers them when absent, printed the same
 // way as the other Audit reports (see showReport/letterheadHTML).
@@ -4925,23 +5109,37 @@ async function openEmployeeSummaryReport(){
   const roleOrder = ['admin','technician','competent','trainee'];
   const staff = [...allStaffCache].filter(s=>s.active!==false)
     .sort((a,b)=> roleOrder.indexOf(a.role)-roleOrder.indexOf(b.role) || (a.name||'').localeCompare(b.name||''));
-  const rows = staff.length ? staff.map(s=>{
+  const assistants = activeServiceAssistants().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const rows = staff.length || assistants.length ? staff.map(s=>{
     const delegate = allStaffCache.find(x=>x.id===s.delegateId);
     return `<tr>
       <td>${escapeHtml(s.name||'')}</td>
-      <td>${escapeHtml(ROLE_LABEL[s.role]||s.role||'')}</td>
+      <td>${escapeHtml(employeeQualification(s))}</td>
+      <td>${escapeHtml(s.saqcc||'—')}</td>
       <td>${escapeHtml(s.designation||'—')}</td>
       <td>${escapeHtml(s.appointments||'—')}</td>
+      <td>${appointmentLetterURL(s) ? 'Yes' : 'No'}</td>
       <td>${escapeHtml(delegate ? delegate.name : '—')}</td>
       <td>${escapeHtml(s.saqccRegExpiry||'—')}</td>
       <td>${escapeHtml(s.medicalCertExpiry||'—')}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="7">No active employees recorded.</td></tr>`;
+  }).join('') + assistants.map(a=>`<tr>
+      <td>${escapeHtml(a.name||'')}</td>
+      <td>Service assistant (no app login)</td>
+      <td>—</td>
+      <td>${escapeHtml(a.designation||'—')}</td>
+      <td>—</td>
+      <td>${a.appointmentLetterFileURL ? 'Yes' : 'No'}</td>
+      <td>—</td><td>—</td><td>—</td>
+    </tr>`).join('') : `<tr><td colspan="9">No active employees recorded.</td></tr>`;
   showReport('Employee summary', `${letterheadHTML(co)}
-    <h2 style="margin-top:16px; font-size:1rem;">Employee Summary — Designations, Authorities &amp; Delegation (clause 4.10)</h2>
-    <div class="meta"><strong>Generated:</strong> ${today}<br><strong>Active employees:</strong> ${staff.length}</div>
+    <h2 style="margin-top:16px; font-size:1rem;">Employee Summary — Qualifications, Appointments, Designations &amp; Delegation (clause 4.10, Annex A.3)</h2>
+    <div class="meta"><strong>Generated:</strong> ${today}<br>
+      <strong>Management Representative:</strong> ${managementRepHTML(co)}<br>
+      <strong>Registered competent persons (technicians):</strong> ${registeredCompetentPersonsHTML()}<br>
+      <strong>Active employees:</strong> ${staff.length + assistants.length}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Name</th><th>Role</th><th>Designation</th><th>Appointments / authorities</th><th>Delegate (when absent)</th><th>SAQCC expiry</th><th>Medical expiry</th></tr></thead>
+      <thead><tr><th>Name</th><th>Qualification / role</th><th>SAQCC no.</th><th>Designation</th><th>Appointments / authorities</th><th>Appointment letter on file</th><th>Delegate (when absent)</th><th>SAQCC expiry</th><th>Medical expiry</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`, 'view-audit');
 }
@@ -4959,7 +5157,7 @@ function renderCalibrationRegister(){
   wrap.innerHTML = calCertsCache.map(c=>`<div class="card tech-card" onclick="openCalibrationCertForm('${c.id}')" style="cursor:pointer;">
     <div>
       <div class="name">${escapeHtml(c.instrument||'—')}</div>
-      <div class="meta">${escapeHtml(calTypeLabel(c.instrumentType))}${isMassPieceType(c.instrumentType) ? '' : ' &middot; production control equipment — printed under Production tools, not Calibration'}${c.certificateNumber?(' &middot; cert '+escapeHtml(c.certificateNumber)):''}${c.labName?(' &middot; '+escapeHtml(c.labName)):''}${c.certificateFileURL?' &middot; file attached':''}</div>
+      <div class="meta">${escapeHtml(calCertTypeLabel(c.instrumentType))}${isCalibratedInstrumentType(c.instrumentType) ? '' : ' &middot; production control equipment — printed under Production tools, not Calibration'}${c.certificateNumber?(' &middot; cert '+escapeHtml(c.certificateNumber)):''}${c.labName?(' &middot; '+escapeHtml(c.labName)):''}${c.certificateFileURL?' &middot; file attached':''}</div>
     </div>
     ${c.nextDueDate ? expiryPill(c.nextDueDate, 'Next due') : ''}
   </div>`).join('');
@@ -4984,14 +5182,15 @@ function openCalibrationCertForm(id){
   const c = id ? calCertsCache.find(x=>x.id===id) : null;
   const co = companySettings || {};
   document.getElementById('calCertFormTitle').textContent = c ? 'Edit calibration certificate' : 'New calibration certificate';
-  // Only mass pieces are reference instruments now. A certificate saved earlier
-  // against a scale or gauge keeps its type (shown, with a note) so editing it
-  // doesn't silently relabel it as mass pieces.
+  // Calibration covers what is sent to the lab: mass pieces, master gauges and
+  // other items sent in. A certificate saved earlier against a scale or working
+  // gauge keeps its type (shown, with a note) so editing it doesn't silently
+  // relabel it.
   const typeSel = document.getElementById('calCertType');
-  const legacyType = c && !isMassPieceType(c.instrumentType) ? c.instrumentType : '';
-  typeSel.innerHTML = `<option value="masspieces">${escapeHtml(calTypeLabel('masspieces'))}</option>`
+  const legacyType = c && !isCalibratedInstrumentType(c.instrumentType) ? c.instrumentType : '';
+  typeSel.innerHTML = CALIBRATED_INSTRUMENT_TYPES.map(t=>`<option value="${t}">${escapeHtml(calCertTypeLabel(t))}</option>`).join('')
     + (legacyType ? `<option value="${escapeHtml(legacyType)}">${escapeHtml(calTypeLabel(legacyType))} (production control equipment)</option>` : '');
-  typeSel.value = legacyType || 'masspieces';
+  typeSel.value = legacyType || (c && c.instrumentType) || 'masspieces';
   document.getElementById('calCertTypeHint').style.display = legacyType ? 'block' : 'none';
   document.getElementById('calCertInstrument').value = c ? (c.instrument||'') : '';
   document.getElementById('calCertSerial').value = c ? (c.instrumentSerial||'') : '';
@@ -5049,8 +5248,8 @@ async function openCalibrationCertRegister(){
   let certs = [];
   try{
     const snap = await db.collection('calibrationCertificates').where('companyId','==',currentCompanyId).get();
-    // Reference instruments are the mass pieces only.
-    certs = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(c=>isMassPieceType(c.instrumentType));
+    // Mass pieces, master gauges and other items sent to the lab.
+    certs = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(c=>isCalibratedInstrumentType(c.instrumentType));
     certs.sort((a,b)=>(a.instrument||'').localeCompare(b.instrument||''));
   }catch(e){ toast('Could not load: ' + e.message); return; }
   const co = companySettings || {};
@@ -5062,23 +5261,23 @@ async function openCalibrationCertRegister(){
   };
   const rows = certs.length ? certs.map(c=>`<tr>
     <td>${escapeHtml(c.instrument||'')}</td>
-    <td>${escapeHtml(calTypeLabel(c.instrumentType))}</td>
+    <td>${escapeHtml(calCertTypeLabel(c.instrumentType))}</td>
     <td>${escapeHtml(c.instrumentSerial||'—')}</td>
     <td>${escapeHtml(c.labName||'—')}</td>
     <td>${escapeHtml(c.certificateNumber||'—')}</td>
     <td>${escapeHtml(c.calibrationDate||'—')}</td>
     <td>${expCell(c.nextDueDate)}</td>
     <td>${c.certificateFileURL?'Yes':'No'}</td>
-  </tr>`).join('') : `<tr><td colspan="8">No mass-piece calibration certificates recorded yet.</td></tr>`;
+  </tr>`).join('') : `<tr><td colspan="8">No calibration certificates recorded yet.</td></tr>`;
   showReport('Calibration register', `${letterheadHTML(co)}
-    <h2 style="margin-top:16px; font-size:1rem;">Calibration Register — Reference Instruments: Mass Pieces (SANS 1475 Annex A)</h2>
+    <h2 style="margin-top:16px; font-size:1rem;">Calibration Register — Mass Pieces, Master Gauges and Other Items Sent for Calibration (SANS 1475 Annex A)</h2>
     <div class="meta">
       <strong>Generated:</strong> ${today}<br>
       <strong>SANAS-accredited laboratory:</strong> ${escapeHtml(co.calibrationLabName||'—')}${co.calibrationLabAccreditationNo?(' (accreditation '+escapeHtml(co.calibrationLabAccreditationNo)+')'):''}<br>
       ${co.calibrationLabContact ? '<strong>Contact:</strong> '+escapeHtml(co.calibrationLabContact)+'<br>' : ''}
       <strong>Instruments:</strong> ${certs.length}
     </div>
-    <div class="hint" style="margin:6px 0 10px;">The workshop's reference instruments — the mass pieces (reference weights) — are calibrated by the SANAS-accredited laboratory above; the certificate issued for each is on file. Scales and pressure gauges are production control equipment, verified weekly (see the Weekly verification register).</div>
+    <div class="hint" style="margin:6px 0 10px;">The workshop's mass pieces (reference weights), master pressure gauges and any other item sent in for calibration are calibrated by the SANAS-accredited laboratory above; the certificate issued for each is on file. Working gauges and scales are production control equipment, verified weekly against these (see the Weekly verification register).</div>
     <div class="tablewrap"><table>
       <thead><tr><th>Instrument</th><th>Type</th><th>Serial</th><th>Laboratory</th><th>Certificate no.</th><th>Calibrated</th><th>Next due</th><th>Certificate on file</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -5324,16 +5523,26 @@ async function openCompliancePack(){
     <td>${x.fileURL?'Yes':'No'}</td>
   </tr>`).join('') : `<tr><td colspan="6">No company documents recorded.</td></tr>`;
 
-  const empRows = staff.length ? [...staff].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<tr>
+  const packAssistants = [...serviceAssistants()].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const empRows = staff.length || packAssistants.length ? [...staff].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>`<tr>
     <td>${escapeHtml(x.name||'')}</td>
-    <td>${escapeHtml(ROLE_LABEL[x.role]||x.role||'')}</td>
+    <td>${escapeHtml(employeeQualification(x))}</td>
     <td>${escapeHtml(x.techNumber||'—')}</td>
     <td>${escapeHtml(x.saqcc||'—')}</td>
     <td>${escapeHtml(bn(x.branchId)||'—')}</td>
+    <td>${appointmentLetterURL(x) ? 'Yes' : 'No'}</td>
     <td>${expCell(x.saqccRegExpiry)}</td>
     <td>${expCell(x.medicalCertExpiry)}</td>
     <td>${x.active===false?'Deactivated':'Active'}</td>
-  </tr>`).join('') : `<tr><td colspan="8">No employees recorded.</td></tr>`;
+  </tr>`).join('') + packAssistants.map(a=>`<tr>
+    <td>${escapeHtml(a.name||'')}</td>
+    <td>Service assistant (no app login)</td>
+    <td>—</td><td>—</td>
+    <td>${escapeHtml(bn(a.branchId)||'—')}</td>
+    <td>${a.appointmentLetterFileURL ? 'Yes' : 'No'}</td>
+    <td>—</td><td>—</td>
+    <td>${a.active===false?'No longer employed':'Active'}</td>
+  </tr>`).join('') : `<tr><td colspan="9">No employees recorded.</td></tr>`;
 
   const vehRows = vehicles.length ? vehicles.map(x=>{
     const t = staff.find(y=>y.id===x.assignedTechnicianId);
@@ -5362,19 +5571,20 @@ async function openCompliancePack(){
     ${scan.map(r=>`${escapeHtml(r[0])} — ${escapeHtml(r[1]||'')}${r[2]==='expired'?' (EXPIRED)':''}`).join('<br>')}
   </div>` : `<div class="meta">No documents or registrations are expired or expiring within 60 days.</div>`;
 
-  // Calibration (reference instruments) is the mass pieces only; a scale or
-  // gauge certificate on file prints with the Production tools instead.
-  const productionCerts = certs.filter(x=>!isMassPieceType(x.instrumentType));
-  certs = certs.filter(x=>isMassPieceType(x.instrumentType));
+  // Calibration is the mass pieces, master gauges and other items sent to the
+  // lab; a scale or working-gauge certificate on file prints with the
+  // Production tools instead.
+  const productionCerts = certs.filter(x=>!isCalibratedInstrumentType(x.instrumentType));
+  certs = certs.filter(x=>isCalibratedInstrumentType(x.instrumentType));
   const certRows = certs.length ? [...certs].sort((a,b)=>(a.instrument||'').localeCompare(b.instrument||'')).map(x=>`<tr>
     <td>${escapeHtml(x.instrument||'')}</td>
-    <td>${escapeHtml(calTypeLabel(x.instrumentType))}</td>
+    <td>${escapeHtml(calCertTypeLabel(x.instrumentType))}</td>
     <td>${escapeHtml(x.labName||'—')}</td>
     <td>${escapeHtml(x.certificateNumber||'—')}</td>
     <td>${escapeHtml(x.calibrationDate||'—')}</td>
     <td>${expCell(x.nextDueDate)}</td>
     <td>${x.certificateFileURL?'Yes':'No'}</td>
-  </tr>`).join('') : `<tr><td colspan="7">No mass-piece calibration certificates recorded.</td></tr>`;
+  </tr>`).join('') : `<tr><td colspan="7">No calibration certificates recorded.</td></tr>`;
 
   const trainingStatusText = r => !r.last ? 'Never completed' : (expiryStatus(r.nextDue)==='expired' ? 'Overdue' : (expiryStatus(r.nextDue)==='soon' ? 'Due soon' : 'OK'));
   const trainingRows = training.rows.length ? training.rows.map(r=>`<tr>
@@ -5456,7 +5666,9 @@ async function openCompliancePack(){
 
   showReport('Company compliance pack', `${letterheadHTML(co)}
     <h2 style="margin-top:16px; font-size:1rem;">Company Compliance Pack — SANS 1475 maintenance organisation</h2>
-    <div class="meta"><strong>Generated:</strong> ${today}<br><strong>Declared facilities:</strong> ${escapeHtml(facilitiesLine)}</div>
+    <div class="meta"><strong>Generated:</strong> ${today}<br><strong>Declared facilities:</strong> ${escapeHtml(facilitiesLine)}<br>
+      <strong>Management Representative:</strong> ${managementRepHTML(co)}<br>
+      <strong>Registered competent persons (technicians):</strong> ${registeredCompetentPersonsHTML()}</div>
     ${alertBlock}
     <h3 style="margin-top:18px; font-size:0.95rem;">Company documents</h3>
     <div class="tablewrap"><table>
@@ -5465,7 +5677,7 @@ async function openCompliancePack(){
     </table></div>
     <h3 style="margin-top:18px; font-size:0.95rem;">Employees</h3>
     <div class="tablewrap"><table>
-      <thead><tr><th>Name</th><th>Role</th><th>No.</th><th>SAQCC</th><th>Workshop</th><th>SAQCC expiry</th><th>Medical expiry</th><th>Status</th></tr></thead>
+      <thead><tr><th>Name</th><th>Qualification / role</th><th>No.</th><th>SAQCC</th><th>Workshop</th><th>Appointment letter</th><th>SAQCC expiry</th><th>Medical expiry</th><th>Status</th></tr></thead>
       <tbody>${empRows}</tbody>
     </table></div>
     <h3 style="margin-top:18px; font-size:0.95rem;">Vehicles</h3>
@@ -5480,7 +5692,7 @@ async function openCompliancePack(){
       <thead><tr><th>Name</th><th>Address</th><th>Mark Permit no.</th><th>Issued</th><th>Expiry</th></tr></thead>
       <tbody>${brRows}</tbody>
     </table></div>
-    <h3 style="margin-top:18px; font-size:0.95rem;">Calibration — reference instruments: mass pieces (SANAS-accredited)</h3>
+    <h3 style="margin-top:18px; font-size:0.95rem;">Calibration — mass pieces, master gauges and other items sent for calibration (SANAS-accredited)</h3>
     ${scopeNoteHtml(COMPANY_TAB_FACILITIES.calibration)}
     <div class="meta" style="margin-top:0;"><strong>Laboratory:</strong> ${escapeHtml(co.calibrationLabName||'—')}${co.calibrationLabAccreditationNo?(' (accreditation '+escapeHtml(co.calibrationLabAccreditationNo)+')'):''}</div>
     <div class="tablewrap"><table>
@@ -5654,6 +5866,8 @@ async function saveCompanySettings(){
     email: document.getElementById('coEmail').value.trim(),
     signatoryName: document.getElementById('coSignatoryName').value.trim(),
     signatoryTitle: document.getElementById('coSignatoryTitle').value.trim(),
+    managementRepName: document.getElementById('coMgmtRepName').value.trim(),
+    managementRepSaqcc: document.getElementById('coMgmtRepSaqcc').value.trim(),
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
   if(pendingLogo !== undefined) payload.logo = pendingLogo;             // '' clears it
@@ -5833,6 +6047,12 @@ function technicianSummaryHTML(items){
     .map(([n,s])=>escapeHtml(n) + ' — ' + (s ? escapeHtml(s) : 'SAQCC no. not on file'))
     .join('<br>') || '—';
 }
+// The Management Representative (Company profile), for the front page of the
+// register, certificate and compliance pack.
+function managementRepHTML(co){
+  if(!co.managementRepName) return 'Not named — set it in Company profile';
+  return escapeHtml(co.managementRepName) + (co.managementRepSaqcc ? ' — ' + escapeHtml(co.managementRepSaqcc) : '');
+}
 // Equipment-by-type quantity rows.
 function equipmentSummaryRows(items){
   const counts = {};
@@ -5932,7 +6152,8 @@ async function openCertificate(siteId, opts){
       <strong>Maintenance month:</strong> ${escapeHtml(fullMonthLabel(serviceMonth))}<br>
       ${stLabel ? '<strong>Maintenance type:</strong> '+escapeHtml(stLabel)+'<br>' : ''}
       <strong>Date issued:</strong> ${today}<br>
-      <strong>Technician(s):</strong><br>${techLine}
+      <strong>Management Representative:</strong> ${managementRepHTML(co)}<br>
+      <strong>Registered competent person(s) — technician(s):</strong><br>${techLine}
     </div>
 
     <h3>Maintenance summary</h3>
@@ -5953,6 +6174,29 @@ async function openCertificate(siteId, opts){
   if(opts.silent) return { inner, title:'Maintenance certificate — '+site.name };
   document.getElementById('certContent').innerHTML = `<div class="cert">${inner}</div>`;
   showView('view-certificate');
+}
+
+// Register cells. Extinguishers show their actual mass; hose reels and hydrants
+// the static water pressure (and a hose reel's length).
+function registerMassCell(e){
+  const meta = typeMeta(e.type);
+  if(meta.waterTest){
+    const bits = [];
+    if(e.staticPressureKpa) bits.push(`${e.staticPressureKpa} kPa static`);
+    if(meta.hoseLength && e.hoseLengthM) bits.push(`${e.hoseLengthM} m hose`);
+    return bits.join(' · ') || '—';
+  }
+  return e.serviceMass || '';
+}
+// When the unit was last charged with new medium, and with what. An
+// outstanding recharge shows as such; a unit with no medium (hose reel,
+// hydrant, blanket, siren) shows n/a.
+function registerRechargeCell(e){
+  if(e.rechargeRequired && !e.rechargeDate) return 'Outstanding';
+  const date = e.lastRechargeDate || e.rechargeDate;
+  const medium = e.lastRechargeMedium || (e.rechargeDate ? e.rechargeMedium : '');
+  if(date) return ym(date) + (medium ? ` · ${medium}` : '');
+  return typeMeta(e.type).mediumYears ? 'No record' : 'n/a';
 }
 
 /* ---------- Printable site register (admin only) ----------
@@ -6015,7 +6259,8 @@ async function openRegister(siteId, backView, opts){
       ${site.notes ? '<strong>Site notes:</strong> '+escapeHtml(site.notes)+'<br>' : ''}
       <strong>Generated:</strong> ${today}<br>
       ${site.lastCompletedDate ? '<strong>Last signed off:</strong> '+escapeHtml(site.lastCompletedDate)+(site.lastCompletedBy?(' by '+escapeHtml(site.lastCompletedBy)):'')+'<br>' : ''}
-      <strong>Technician(s):</strong><br>${techLine}
+      <strong>Management Representative:</strong> ${managementRepHTML(co)}<br>
+      <strong>Registered competent person(s) — technician(s):</strong><br>${techLine}
     </div>
     <h3>Equipment summary</h3>
     <table>
@@ -6027,6 +6272,7 @@ async function openRegister(siteId, backView, opts){
     </table>
     <div class="hint" style="margin-top:12px;">
       Recharges completed at this maintenance visit: ${rechargedCount}. All recharges on this site are cleared.${removed.length?` ${removed.length} item${removed.length===1?'':'s'} removed from service — listed on the last page.`:''}
+      The equipment register shows, for each extinguisher, when it was last charged with new extinguishing medium (and which medium), and when that medium is next due for replacement (SANS 1475-1 clause 4.4.2: 5 years for water and foam, 10 years for powder and CO₂).
     </div>
   </div>`;
 
@@ -6036,13 +6282,14 @@ async function openRegister(siteId, backView, opts){
     <td>${escapeHtml(e.location||'')}</td>
     <td>${escapeHtml(ym(e.serviceDate))}</td>
     <td>${escapeHtml(ym(e.nextServiceDue))}</td>
-    <td>${escapeHtml(e.serviceMass||'')}</td>
-    <td>${escapeHtml(ym(e.pressureTestDate))}</td>
-    <td>${escapeHtml(ym(e.pressureTestDue))}</td>
+    <td>${escapeHtml(registerMassCell(e))}</td>
+    <td>${escapeHtml(ym(e.pressureTestDate) || (typeMeta(e.type).ptYears ? '' : 'n/a'))}</td>
+    <td>${escapeHtml(ym(e.pressureTestDue) || (typeMeta(e.type).ptYears ? '' : 'n/a'))}</td>
     <td>${escapeHtml(ym(e.weightCheckDue) || ym(e.hoseReplacedDue) || '')}</td>
-    <td>${escapeHtml(ym(e.rechargeDate) || (e.rechargeRequired ? 'Outstanding' : '—'))}</td>
+    <td>${escapeHtml(registerRechargeCell(e))}</td>
+    <td>${escapeHtml(typeMeta(e.type).mediumYears ? (ym(e.mediumReplaceDue) || '—') : 'n/a')}</td>
     <td>${escapeHtml(e.inspectionDate ? statusLabel(e.status) : 'Not inspected')}</td>
-  </tr>`).join('') || `<tr><td colspan="11">No equipment in service at this site.</td></tr>`;
+  </tr>`).join('') || `<tr><td colspan="12">No equipment in service at this site.</td></tr>`;
 
   const removedTable = removed.length ? `
     <h3 style="margin-top:22px;">Removed from service / condemned</h3>
@@ -6062,7 +6309,7 @@ async function openRegister(siteId, backView, opts){
   const page2 = `<div class="regpage">
     <h2 style="font-size:1rem;">Equipment Register — ${escapeHtml(site.name)}</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>Type</th><th>Serial / tag</th><th>Location</th><th>Maintained</th><th>Next maintenance</th><th>Mass (kg)</th><th>Pressure tested</th><th>Pressure test due</th><th>Weight / hose due</th><th>Recharged</th><th>Status</th></tr></thead>
+      <thead><tr><th>Type</th><th>Serial / tag</th><th>Location</th><th>Maintained</th><th>Next maintenance</th><th>Mass (kg) / static pressure</th><th>Pressure tested</th><th>Pressure test due</th><th>Weight / hose due</th><th>Last charged with new medium</th><th>Medium replacement due</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     ${removedTable}
@@ -6463,8 +6710,10 @@ function paintEquipment(){
             ? `<span class="pill ${e.status==='fail'?'fail':(e.status==='attention'?'due':'pass')}">${statusLabel(e.status)}</span>`
             : `<span class="pill">Not yet inspected</span>`}
           ${rechargeOut ? `<span class="pill fail">Recharge required</span>` : ''}
-          ${e.nextServiceDue ? `<span class="pill ${dueInfo.serviceOverdue?'due':''}">Maintenance due ${escapeHtml(ym(e.nextServiceDue))}</span>` : ''}
-          ${e.pressureTestDue ? `<span class="pill ${dueInfo.pressureOverdue?'due':''}">Pressure test ${escapeHtml(ym(e.pressureTestDue))}</span>` : ''}
+          ${e.serviceDate ? `<span class="pill">Maintained ${escapeHtml(ym(e.serviceDate))}</span>` : ''}
+          ${e.nextServiceDue ? `<span class="pill ${dueInfo.serviceOverdue?'due':''}">Next maintenance due ${escapeHtml(ym(e.nextServiceDue))}</span>` : ''}
+          ${e.pressureTestDate ? `<span class="pill">Pressure tested ${escapeHtml(ym(e.pressureTestDate))}</span>` : ''}
+          ${e.pressureTestDue ? `<span class="pill ${dueInfo.pressureOverdue?'due':''}">Next pressure test due ${escapeHtml(ym(e.pressureTestDue))}</span>` : ''}
           ${e.weightCheckDue ? `<span class="pill ${dueInfo.weightOverdue?'due':''}">Weight check ${escapeHtml(ym(e.weightCheckDue))}</span>` : ''}
           ${e.hoseReplacedDue ? `<span class="pill ${dueInfo.hoseOverdue?'due':''}">Hose due ${escapeHtml(ym(e.hoseReplacedDue))}</span>` : ''}
         </div>
@@ -6665,8 +6914,12 @@ const EQUIPMENT_TYPES = {
   '9L Foam':      { label:'9L Foam',        category:'default',  ptYears:5,    hasMass:true, mediumYears:5 },
   'Lithium':      { label:'Lithium (AVD)',  category:'default',  ptYears:5,    hasMass:true },
   'Trolley':      { label:'Trolley unit',   category:'default',  ptYears:5,    hasMass:true },
-  'Hydrant':      { label:'Fire hydrant',   category:'hydrant',  ptYears:null },
-  'Hose reel':    { label:'Fire hose reel', category:'hosereel', ptYears:null, hoseYears:5 },
+  // Hydrants: above-ground and underground are maintained differently (SANS
+  // 1475-2:2024 clauses 6.2 / 6.3), so they are separate types. 'Hydrant' keeps
+  // its original code so existing records stay above-ground hydrants.
+  'Hydrant':      { label:'Fire hydrant — above-ground', category:'hydrant',   ptYears:null, waterTest:true },
+  'UG Hydrant':   { label:'Fire hydrant — underground',  category:'ughydrant', ptYears:null, waterTest:true },
+  'Hose reel':    { label:'Fire hose reel', category:'hosereel', ptYears:null, hoseYears:5, waterTest:true, hoseLength:true },
   'Siren':        { label:'Fire alarm siren', category:'siren',  ptYears:null },
   'Fire Blanket': { label:'Fire blanket',   category:'blanket',  ptYears:null }
 };
@@ -6685,12 +6938,26 @@ function setPtHint(type){
 }
 
 /* ---------- Checklist definitions per category ---------- */
+// SANS 1910: only the original manufacturer's instruction label is accepted,
+// unmodified. A non-compliant label means the label is corrected (known
+// brand only) or the extinguisher is replaced.
+const CHK_INSTRUCTION_LABEL = ['instructionLabel','Original manufacturer’s instruction label present, legible and SANS 1910 compliant — no modifications (if it fails: correct the label for a known brand, otherwise replace the extinguisher)'];
+// Hydrant component parts and water seals (auditor's list; SANS 1475-2:2024
+// Annexes A–C not yet checked against).
+const CHK_HYDRANT_SEALS = [
+  ['lipseal','Lip seal washer in good condition — renewed where worn'],
+  ['orings','O-rings in good condition — renewed where worn'],
+  ['glands','Gland packing / gland nut — no leaks, adjusted or renewed'],
+  ['clack','Clack washer seats and seals correctly'],
+  ['lugpawl','Lug / pawl assembly operates correctly']
+];
 const CHECKLISTS = {
-  default:[['gauge','Pressure gauge / indicator in operating (green) range'],['seal','Safety pin and tamper seal intact'],['damage','No visible damage, dents or corrosion to body'],['hose','Hose / nozzle free of cracks or blockage'],['sealsRenewed','O-rings, washers and hose diaphragm renewed as required'],['newSeal','New tamper seal and safety pin fitted'],['labelAffixed','Maintenance label completed and affixed (org, reg. no., maintenance date, next maintenance, actual mass)'],['ptLabel','Pressure-test label present and legible'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
-  co2:[['weight','Weight / content check within manufacturer tolerance'],['seal','Safety pin and tamper seal intact'],['damage','No visible damage, dents or corrosion to body'],['hose','Horn / nozzle free of cracks or blockage'],['sealsRenewed','O-rings, washers and seals renewed as required'],['newSeal','New tamper seal and safety pin fitted'],['labelAffixed','Maintenance label completed and affixed (org, reg. no., maintenance date, next maintenance, actual mass)'],['ptLabel','Pressure-test label present and legible'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
-  hosereel:[['hose','Hose free of cracks, kinks or perishing'],['nozzle','Nozzle / valve operates freely, no leaks'],['reel','Reel winds and unwinds smoothly'],['pressure','Water pressure and flow adequate on test'],['label','Maintenance label present, legible and up to date'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
+  default:[CHK_INSTRUCTION_LABEL,['gauge','Pressure gauge / indicator in operating (green) range'],['seal','Safety pin and tamper seal intact'],['damage','No visible damage, dents or corrosion to body'],['hose','Hose / nozzle free of cracks or blockage'],['sealsRenewed','O-rings, washers and hose diaphragm renewed as required'],['newSeal','New tamper seal and safety pin fitted'],['labelAffixed','Maintenance label completed and affixed (org, reg. no., maintenance date, next maintenance, actual mass)'],['ptLabel','Pressure-test label present and legible'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
+  co2:[CHK_INSTRUCTION_LABEL,['weight','Weight / content check within manufacturer tolerance'],['seal','Safety pin and tamper seal intact'],['damage','No visible damage, dents or corrosion to body'],['hose','Horn / nozzle free of cracks or blockage'],['sealsRenewed','O-rings, washers and seals renewed as required'],['newSeal','New tamper seal and safety pin fitted'],['labelAffixed','Maintenance label completed and affixed (org, reg. no., maintenance date, next maintenance, actual mass)'],['ptLabel','Pressure-test label present and legible'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
+  hosereel:[['hose','Hose free of cracks, kinks or perishing'],['nozzle','Nozzle / valve operates freely, no leaks'],['reel','Reel winds and unwinds smoothly'],['seals','Water seals, O-rings and gland — no leaks'],['pressure','Water pressure and flow adequate on test (static pressure recorded in kPa)'],['label','Maintenance label present, legible and up to date'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
   blanket:[['pouch','Pouch / container undamaged and sealed'],['pull','Pull tabs / release cords intact'],['label','Maintenance label present, legible and up to date'],['signage','Signage present and legible'],['access','Unobstructed, correctly mounted and signed']],
-  hydrant:[['valve','Isolating / landing valve opens and closes freely, no leaks'],['couplings','Outlet couplings and blank caps present and undamaged'],['damage','No visible corrosion, damage or paint deterioration'],['flow','Water pressure and flow adequate on test'],['label','Maintenance label present, legible and up to date'],['signage','Signage present and legible'],['access','Unobstructed, accessible and correctly marked']],
+  hydrant:[['standpipe','Standpipe and valve body upright, secure, free of cracks and corrosion'],['valve','Isolating / landing valve opens and closes freely, no leaks'],['couplings','Outlet couplings and blank caps present and undamaged'],...CHK_HYDRANT_SEALS,['damage','No visible corrosion, damage or paint deterioration'],['flow','Water pressure and flow adequate on test (static pressure recorded in kPa)'],['label','Maintenance label present, legible and up to date'],['signage','Signage present and legible'],['access','Unobstructed, accessible and correctly marked']],
+  ughydrant:[['cover','Surface box / cover present, undamaged and opens easily'],['chamber','Chamber clear of debris, silt and standing water'],['marker','Location marked (marker plate or paint) and not obstructed'],['valvebody','Valve body and outlet thread free of cracks, damage and corrosion'],['valve','Valve opens and closes freely, no leaks'],...CHK_HYDRANT_SEALS,['flow','Water pressure and flow adequate on test (static pressure recorded in kPa)'],['label','Maintenance label present, legible and up to date'],['access','Accessible — not covered by vehicles, paving or landscaping']],
   siren:[['sound','Sounds correctly and at adequate volume on test'],['damage','No visible damage to unit or mounting'],['mount','Securely mounted, wiring and connections intact'],['power','Powers up / indicator normal'],['label','Maintenance label present, legible and up to date'],['signage','Signage / operating instructions present and legible'],['access','Unobstructed and accessible']]
 };
 function getChecklistDef(type){
@@ -6843,6 +7110,12 @@ function applyTypeVisibility(type){
   document.getElementById('massSection').style.display   = meta.hasMass ? 'block' : 'none';
   document.getElementById('co2WeightWrap').style.display = meta.weightCheckMonths ? 'block' : 'none';
   document.getElementById('hoseReplaceWrap').style.display = meta.hoseYears ? 'block' : 'none';
+  // Hose reels and hydrants get a static / flow test; only types with a
+  // pressure-test interval (extinguishers) show the hydrostatic test section.
+  document.getElementById('waterTestWrap').style.display = meta.waterTest ? 'block' : 'none';
+  document.getElementById('hoseLengthWrap').style.display = meta.hoseLength ? 'block' : 'none';
+  document.getElementById('hoseLengthHint').style.display = meta.hoseLength ? 'block' : 'none';
+  document.getElementById('ptSection').style.display = (type && !meta.ptYears) ? 'none' : 'block';
 }
 function onTypeChange(){
   currentInspectionType = document.getElementById('eqType').value;
@@ -6922,6 +7195,9 @@ async function openEquipmentForm(id){
   // Hose-reel replacement
   document.getElementById('eqHoseReplacedDate').value = e ? ym(e.hoseReplacedDate)  : '';
   document.getElementById('eqHoseReplacedDue').value  = e ? ym(e.hoseReplacedDue)   : '';
+  // Hose reel / hydrant static water pressure and hose length
+  document.getElementById('eqStaticPressure').value   = e ? (e.staticPressureKpa||'') : '';
+  document.getElementById('eqHoseLength').value       = e ? (e.hoseLengthM||'')       : '';
   // Condemn / removed from service
   document.getElementById('eqCondemned').value        = (e && e.condemned) ? 'yes' : 'no';
   document.getElementById('eqCondemnedDate').value    = e ? ym(e.condemnedDate)     : '';
@@ -7006,7 +7282,14 @@ async function saveEquipment(){
   // was already on record), falling back to the service date if the unit has
   // never been recharged. Surfaces only on the Due tab's "Medium replacement" chip.
   const rechargeDateVal = rechargeRequired ? (document.getElementById('eqRechargeDate').value || null) : null;
-  const mediumAnchor = rechargeDateVal || (e && e.rechargeDate) || (document.getElementById('eqServiceDate').value || null);
+  // rechargeDate/rechargeMedium only describe the current visit and are
+  // cleared when no recharge is needed, so the last recharge with new medium
+  // is carried forward separately — the register shows it, and it anchors
+  // the medium-replacement date (which otherwise drifted to the service date
+  // on the first visit without a recharge).
+  const lastRechargeDate = rechargeDateVal || (e && (e.lastRechargeDate || e.rechargeDate)) || null;
+  const lastRechargeMedium = rechargeDateVal ? val('eqRcMedium') : ((e && (e.lastRechargeMedium || (e.rechargeDate ? e.rechargeMedium : ''))) || '');
+  const mediumAnchor = lastRechargeDate || (document.getElementById('eqServiceDate').value || null);
   const mediumReplaceDue = (meta.mediumYears && mediumAnchor) ? addYearsMonth(mediumAnchor, meta.mediumYears) : null;
   const payload = {
     type,
@@ -7017,8 +7300,11 @@ async function saveEquipment(){
     serviceDate: document.getElementById('eqServiceDate').value || null,
     inspectionDate,
     nextServiceDue: document.getElementById('eqNextDue').value || null,
-    pressureTestDate: document.getElementById('eqPressureTestDate').value || null,
-    pressureTestDue: document.getElementById('eqPressureTestDue').value || null,
+    // Hose reels, hydrants, sirens and blankets are never pressure tested.
+    pressureTestDate: meta.ptYears ? (document.getElementById('eqPressureTestDate').value || null) : null,
+    pressureTestDue: meta.ptYears ? (document.getElementById('eqPressureTestDue').value || null) : null,
+    staticPressureKpa: meta.waterTest ? val('eqStaticPressure') : '',
+    hoseLengthM: meta.hoseLength ? val('eqHoseLength') : '',
     checklist: currentChecklistValues,
     status: condemned ? 'fail' : document.getElementById('eqStatus').value,
     notes: document.getElementById('eqNotes').value.trim(),
@@ -7046,6 +7332,8 @@ async function saveEquipment(){
     condemnedActionPlanNotes: condemned ? val('eqCondemnedActionPlanNotes') : '',
     condemnedActionPlanDate: condemned ? (document.getElementById('eqCondemnedActionPlanDate').value || null) : null,
     mediumReplaceDue,
+    lastRechargeDate,
+    lastRechargeMedium,
     rechargeRequired,
     rechargeDate: rechargeDateVal,
     // Pressure test (hydrostatic) — captured when performed this service
@@ -7238,7 +7526,7 @@ function renderTechnicians(){
   unsubCompetent = db.collection('technicians').where('role','==','competent').where('companyId','==',currentCompanyId).onSnapshot(snap=>{
     competentCache = snap.docs.map(d=>({id:d.id, ...d.data()}));
     paintTechnicians();
-  }, err=>{ toast('Could not load competent persons: ' + err.message); });
+  }, err=>{ toast('Could not load site responsible persons: ' + err.message); });
 }
 let staffRoleFilter = 'technician';   // technician | competent — which role's list is shown
 let techFilter = 'active';   // active | deactivated — which subset the list shows; all data stays intact either way
@@ -7249,7 +7537,7 @@ function paintTechnicians(){
   const source = staffRoleFilter==='competent' ? competentCache : techsCache;
   document.getElementById('staffRoleChips').innerHTML = [
     ['technician', `Technicians (${techsCache.length})`],
-    ['competent', `Competent persons (${competentCache.length})`]
+    ['competent', `Site responsible persons (${competentCache.length})`]
   ].map(([k,label])=>`<button class="chip ${staffRoleFilter===k?'active':''}" onclick="setStaffRoleFilter('${k}')">${escapeHtml(label)}</button>`).join('');
 
   const deactivatedCount = source.filter(t=>t.active===false).length;
@@ -7260,7 +7548,7 @@ function paintTechnicians(){
   ].map(([k,label])=>`<button class="chip ${techFilter===k?'active':''}" onclick="setTechFilter('${k}')">${escapeHtml(label)}</button>`).join('');
 
   const shown = source.filter(t=> techFilter==='deactivated' ? t.active===false : t.active!==false);
-  const noun = staffRoleFilter==='competent' ? 'competent persons' : 'technicians';
+  const noun = staffRoleFilter==='competent' ? 'site responsible persons' : 'technicians';
   if(shown.length===0){
     wrap.innerHTML = `<div class="empty"><div class="big">${ICON.user}</div>No ${techFilter==='deactivated'?'deactivated ':''}${noun}${techFilter==='deactivated'?'':' yet'}.</div>`;
     return;
@@ -7320,7 +7608,7 @@ function openTechForm(id){
   if(id){
     const t = techsCache.find(x=>x.id===id) || competentCache.find(x=>x.id===id);
     if(!t){ toast('Not found'); return; }
-    document.getElementById('techFormTitle').textContent = t.role==='competent' ? 'Edit competent person' : 'Edit technician';
+    document.getElementById('techFormTitle').textContent = t.role==='competent' ? 'Edit site responsible person' : 'Edit technician';
     actionBtn.style.display = 'block';
     if(t.active === false){
       actionBtn.textContent = 'Reactivate';
@@ -7342,7 +7630,7 @@ function openTechForm(id){
     document.getElementById('techCanRunTalks').checked = !!t.canRunToolboxTalks;
     document.getElementById('techConsentWrap').style.display = 'none';
   } else {
-    document.getElementById('techFormTitle').textContent = staffRoleFilter==='competent' ? 'New competent person' : 'New technician';
+    document.getElementById('techFormTitle').textContent = staffRoleFilter==='competent' ? 'New site responsible person' : 'New technician';
     actionBtn.style.display = 'none';
     roleField.value = staffRoleFilter;
     roleField.disabled = false;
@@ -7389,7 +7677,7 @@ async function saveTechnician(){
     // the seat count it's checked against can't be trusted to a security rule.
     const call = firebase.functions().httpsCallable('createTechnician');
     await call({ name, techNumber, password, saqcc, phone, canCalibrate, canRunToolboxTalks, role, consentConfirmed:true });
-    toast(role==='competent' ? 'Competent person created' : 'Technician created');
+    toast(role==='competent' ? 'Site responsible person created' : 'Technician created');
     showView('view-technicians');
   }catch(e){ toast('Error: ' + e.message); }
 }
@@ -8727,9 +9015,13 @@ let calibrationsCache = [];
 function calTypeLabel(t){
   return { masspieces:'Mass pieces (reference weights)', scale:'Weighing scale', gauge:'Working pressure gauge', master:'Master pressure gauge', other:'Other test equipment' }[t] || t || '';
 }
-// Only mass pieces are reference instruments (calibration section). Scale and
-// gauge certificates saved before that rule print under Production tools.
-function isMassPieceType(t){ return t==='masspieces'; }
+// Calibration (annual, SANAS-accredited lab) covers everything sent to the lab:
+// mass pieces, master gauges and any other item sent in for calibration.
+// Working gauges and scales are production control equipment; certificates
+// saved against those types print under Production tools.
+const CALIBRATED_INSTRUMENT_TYPES = ['masspieces','master','other'];
+function isCalibratedInstrumentType(t){ return CALIBRATED_INSTRUMENT_TYPES.includes(t); }
+function calCertTypeLabel(t){ return t==='other' ? 'Other item sent for calibration' : calTypeLabel(t); }
 function renderCalibrationView(){
   const dEl = document.getElementById('calDate');
   if(dEl && !dEl.value) dEl.value = toLocalISO(new Date());

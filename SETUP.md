@@ -305,6 +305,20 @@ When a technician condemns a unit (Equipment form → "Remove from service / con
 - **No Firestore rules, indexes, or Cloud Functions changes** — every new field lives on the existing `equipment` doc, already writable by an assigned technician/admin under the current rules, and the email pipeline was already document-agnostic.
 - **Reconditioning-workshop requirements (SANS 1475-1 Annex A)** were reviewed while building this — they don't need a new feature, they map onto what's already built: a management representative and at least one registered competent person per vehicle/workshop (admin role, Vehicles/Workshops on the Audit tab), production-control equipment verified weekly and recorded in writing (the Verify tab's Weekly Verification Register), and a specific list of required workshop tools (hydrostatic low-pressure tester, an acceptable high-pressure tester, massmeters at 0.1 kg / 1 g accuracy, a 2 mm sieve, drying equipment, an inspection light, calibrated reference masspieces) — worth checking the **Tools** register on the Audit tab has all of these on file if the business runs a reconditioning workshop.
 
+## SACAS auditor feedback (December 2026)
+
+Changes made after the SACAS auditor reviewed the demo. **App files only** (`index.html`, `demo.js`, `demo-data.js`, `sw.js` v49): no Firestore/Storage rules, indexes or Cloud Functions changes, so commit and push only.
+
+- **Register:** new columns "Last charged with new medium" (date and medium, or Outstanding / No record) and "Medium replacement due". Water-type rows show static pressure (kPa) and hose length in the mass column. Pressure-test columns show "n/a" for hydrants and hose reels. Fixed a bug where saving a unit without a new recharge wiped its recharge history.
+- **Inspections:** every extinguisher checklist starts with a SANS 1910 instruction-label check (original manufacturer's label, unmodified; otherwise replace, or correct the label for a known brand).
+- **Clearer dates:** "Maintained / Next maintenance due" and "Pressure tested / Next pressure test due" on technician lists and the form.
+- **Hydrants and hose reels:** no pressure/hydrostatic test; static water pressure in kPa recorded instead. Above-ground and underground hydrants are separate types. Seal and component checks (lip seal washer, O-rings, glands, clack washers, lug/pawl). Hose reel length field (30 m standard, 45 m+ only under a rational design).
+- **People:** appointment letters for every employee; service assistants recorded under Employees; Management Representative set in the company profile and named on the certificate/register front page; technicians named as the registered competent persons. The client-side role is now shown as "Site Responsible Person".
+- **Workshop:** a permanent workshop is always required; a mobile workshop is only in addition to it ("site maintenance only" removed).
+- **Calibration:** covers mass pieces, master gauges and any other item sent for calibration.
+- **Clause checks:** 4.5 automatic release valve (2 100 kPa, in-line after the working gauge and before the shut-off valve); Part 2 safe work practices for hose reels and hydrants.
+- **Still drafts:** the Part 2 hydrant checklists were built from the auditor's list and should be checked against SANS 1475-2:2024 Annexes A–C.
+
 ## POPIA (privacy)
 
 - `privacy.html` is a standalone, unauthenticated privacy notice (linked from the login screen) — written to be POPIA-structured but **not legal advice**; have it reviewed before relying on it for real customers. It explains each servicing company is the Responsible Party for its own technicians/site contacts, and Vigil Fire (the platform) is an Operator only.
