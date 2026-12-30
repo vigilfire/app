@@ -203,6 +203,14 @@
   .backbar button:active{background:var(--paper-dim);}
   .backbar button svg{width:18px; height:18px;}
   .backbar h2{font-size:1.05rem;}
+  /* A labelled action at the right of a back bar (e.g. "Edit site"). */
+  .backbar button.bar-action{width:auto; padding:0 12px; margin-left:auto; gap:6px; font:inherit; font-size:0.85rem; font-weight:600;}
+  .backbar button.bar-action svg{width:15px; height:15px;}
+  /* The labelled "Edit" button on a site card in the list. */
+  .site-edit-btn{display:inline-flex; align-items:center; gap:5px; background:var(--surface); border:1px solid var(--line-strong); border-radius:7px;
+    padding:6px 10px; margin-left:8px; color:var(--ink); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; flex-shrink:0;}
+  .site-edit-btn:active{background:var(--paper-dim);}
+  .site-edit-btn svg{width:14px; height:14px;}
   .lb-photos{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin:6px 0;}
   .lb-photos:empty{display:none;}
   .lb-photo{position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--paper);}
@@ -631,7 +639,7 @@
 
     <!-- ===== SITE FORM (admin only: create/edit site + assign technicians) ===== -->
     <section id="view-site-form" class="view">
-      <div class="backbar"><button onclick="showView('view-sites')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="siteFormTitle">New site</h2></div>
+      <div class="backbar"><button onclick="closeSiteForm()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="siteFormTitle">New site</h2></div>
       <div class="card">
         <label>Site name</label>
         <input id="siteNameInput" placeholder="e.g. Riverstone Warehouse">
@@ -669,7 +677,7 @@
         <div class="hint" style="margin-top:0;">For the monthly SANS 10105-1 site-control check only — kept completely separate from maintenance access. A Site Responsible Person assigned here never sees this site's equipment or maintenance screens.</div>
         <div id="assignCompetentList" class="card" style="background:var(--paper); padding:10px 14px;"></div>
         <div class="row" style="margin-top:16px;">
-          <button class="btn secondary" onclick="showView('view-sites')">Cancel</button>
+          <button class="btn secondary" onclick="closeSiteForm()">Cancel</button>
           <button class="btn" onclick="saveSite()">Save site</button>
         </div>
         <button class="btn ghost" id="deleteSiteBtn" style="margin-top:10px; display:none;" onclick="deleteSite()">Delete this site</button>
@@ -681,6 +689,7 @@
       <div class="backbar">
         <button onclick="showView('view-sites')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
         <div><h2 id="siteDetailName">Site</h2><div class="hint" id="siteDetailAddress"></div></div>
+        <button type="button" class="bar-action" id="editSiteBtn" style="display:none;" onclick="openSiteForm(currentSiteId, 'detail')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit site</button>
       </div>
 
       <div class="pillrow" id="siteMetaRow" style="margin-bottom:10px;"></div>
@@ -2410,7 +2419,7 @@ function paintSites(){
     return;
   }
   wrap.innerHTML = sitesCache.map(s=>{
-    const editBtn = currentRole==='admin' ? `<span class="edit-ic" onclick="event.stopPropagation(); openSiteForm('${s.id}')" aria-label="Edit site">${ICON.pencil}</span>` : '';
+    const editBtn = currentRole==='admin' ? `<button type="button" class="site-edit-btn" onclick="event.stopPropagation(); openSiteForm('${s.id}')" aria-label="Edit ${escapeHtml(s.name)}">${ICON.pencil}Edit</button>` : '';
     const cat = siteCategoryLabel(s.category);
     const badges = [
       cat ? `<span class="pill">${cat}</span>` : '',
@@ -2439,6 +2448,7 @@ function openSite(id){
   const site = sitesCache.find(s=>s.id===id);
   document.getElementById('siteDetailName').textContent = site ? site.name : '';
   document.getElementById('siteDetailAddress').textContent = site ? (site.address||'') : '';
+  document.getElementById('editSiteBtn').style.display = currentRole==='admin' ? '' : 'none';
   document.getElementById('registerBtn').style.display = currentRole==='admin' ? '' : 'none';
   document.getElementById('registerBlockNote').style.display = 'none';
   document.getElementById('condemnedReportBtn').style.display = 'none';
@@ -2471,8 +2481,16 @@ async function loadCompetentCache(){
   competentCache = snap.docs.map(d=>({id:d.id, ...d.data()}));
 }
 
-async function openSiteForm(id){
+// Where the site form goes back to: the site itself when it was opened from
+// the site's own "Edit site" button, otherwise the site list.
+let siteFormReturn = 'list';
+function closeSiteForm(){
+  if(siteFormReturn === 'detail' && editingSiteId && sitesCache.some(s=>s.id===editingSiteId)) openSite(editingSiteId);
+  else showView('view-sites');
+}
+async function openSiteForm(id, from){
   editingSiteId = id;
+  siteFormReturn = (id && from === 'detail') ? 'detail' : 'list';
   await Promise.all([loadTechsCache(), loadCompetentCache()]);
   document.getElementById('siteFormTitle').textContent = id ? 'Edit site' : 'New site';
   document.getElementById('deleteSiteBtn').style.display = id ? 'block' : 'none';
@@ -2545,13 +2563,17 @@ async function saveSite(){
   try{
     if(editingSiteId){
       await db.collection('sites').doc(editingSiteId).update(payload);
+      // Show the new details straight away when going back into the site,
+      // rather than waiting for the sites listener to catch up.
+      const cached = sitesCache.find(s=>s.id===editingSiteId);
+      if(cached) Object.assign(cached, payload);
     } else {
       payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
       payload.companyId = currentCompanyId;
       await db.collection('sites').add(payload);
     }
     toast('Site saved');
-    showView('view-sites');
+    closeSiteForm();
   }catch(e){ toast('Error: ' + e.message); }
 }
 
