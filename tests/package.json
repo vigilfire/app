@@ -1,0 +1,1 @@
+{"name":"vigil-fire-tests","private":true,"description":"Emulator tests for firestore.rules, storage.rules and the Cloud Functions. Never deployed.","devDependencies":{"@firebase/rules-unit-testing":"^3.0.4","firebase":"^10.14.1"}}

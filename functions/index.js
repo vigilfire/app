@@ -29,6 +29,14 @@ const { CORE_INCLUDED_ADMINS, CORE_INCLUDED_TECHNICIANS, TRAINEE_MODULE_INCLUDED
 
 admin.initializeApp();
 
+// FieldValue/Timestamp come from the modular firebase-admin/firestore entry
+// point (the namespaced admin.firestore.FieldValue is undefined inside the
+// Functions emulator). Required lazily, like the other heavy modules, so
+// deploy-time discovery doesn't load the Firestore client.
+function fsMod() {
+  return require("firebase-admin/firestore");
+}
+
 // Secret — set with: firebase functions:secrets:set RESEND_API_KEY
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
 
@@ -58,6 +66,20 @@ function isValidEmail(s) {
 // login (there's no real inbox behind it — sign-in resolves the number to
 // this address via `technicianLookup`, never by the user typing an email).
 const TECH_EMAIL_DOMAIN = "technicians.invalid";
+
+// A technician number becomes both a Firestore document id
+// (technicianLookup/{number}) and part of a login email
+// (tech<number>@technicians.invalid). A "/" makes the document path invalid
+// (the call crashed with a bare INTERNAL error) and a space or other symbol
+// makes the email invalid — so refuse those up front with a clear message.
+function requireValidTechNumber(techNumber) {
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(techNumber)) {
+    throw new HttpsError(
+      "invalid-argument",
+      "A technician number may only use letters, numbers, hyphens and underscores (no spaces, slashes or other symbols)."
+    );
+  }
+}
 
 // The one account allowed to ever hold the `superadmin` custom claim, i.e.
 // the only account that can reach the internal /admin section. Set via
@@ -300,7 +322,7 @@ exports.emailSiteDocuments = onCall(
       providerMessageId,
       status,
       error: errorText,
-      sentAt: admin.firestore.FieldValue.serverTimestamp(),
+      sentAt: fsMod().FieldValue.serverTimestamp(),
       sentAtMs: Date.now(),
     });
 
@@ -418,10 +440,10 @@ exports.createCompany = onCall({ secrets: [RESEND_API_KEY] }, async (request) =>
     // customers keep.
     modules,
     addOns,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
     notes: "",
     usage: { storageBytes: 0, emailsSentThisMonth: 0 },
-    lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastActivityAt: fsMod().FieldValue.serverTimestamp(),
   });
   // Mirrors modules/addOns onto companyAddons — the doc a company's own
   // signed-in users can actually read (companies/{id} stays superadmin-
@@ -439,7 +461,7 @@ exports.createCompany = onCall({ secrets: [RESEND_API_KEY] }, async (request) =>
     companyId,
     active: true,
     canCalibrate: false,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
   });
   await batch.commit();
 
@@ -570,6 +592,7 @@ exports.createTechnician = onCall(async (request) => {
   if (!name || !techNumber) {
     throw new HttpsError("invalid-argument", "Name and technician number are required.");
   }
+  requireValidTechNumber(techNumber);
   if (!password || password.length < 8) {
     throw new HttpsError("invalid-argument", "Set a password of at least 8 characters.");
   }
@@ -614,8 +637,8 @@ exports.createTechnician = onCall(async (request) => {
     companyId,
     ...(traineeRegisteredDate ? { traineeRegisteredDate } : {}),
     consentConfirmedBy: uid,
-    consentConfirmedAt: admin.firestore.FieldValue.serverTimestamp(),
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    consentConfirmedAt: fsMod().FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
   });
   batch.set(lookupRef, { email, companyId });
   await batch.commit();
@@ -667,12 +690,12 @@ exports.reactivateTechnician = onCall(async (request) => {
     if (!s.exists || s.data().companyId !== companyId) return;
     const w = want.get(s.id);
     const upd = {};
-    if (w.tech) upd.assignedTo = admin.firestore.FieldValue.arrayUnion(targetId);
-    if (w.competent) upd.assignedCompetentPersons = admin.firestore.FieldValue.arrayUnion(targetId);
+    if (w.tech) upd.assignedTo = fsMod().FieldValue.arrayUnion(targetId);
+    if (w.competent) upd.assignedCompetentPersons = fsMod().FieldValue.arrayUnion(targetId);
     batch.update(s.ref, upd);
     restoredSites++;
   });
-  batch.update(targetRef, { active: true, sitesBeforeDeactivation: admin.firestore.FieldValue.delete() });
+  batch.update(targetRef, { active: true, sitesBeforeDeactivation: fsMod().FieldValue.delete() });
   await batch.commit();
   return { reactivated: true, restoredSites };
 });
@@ -705,28 +728,32 @@ exports.deactivateTechnician = onCall(async (request) => {
     throw new HttpsError("not-found", "Technician not found.");
   }
 
-  await admin.auth().updateUser(targetId, { disabled: true });
-  await admin.auth().revokeRefreshTokens(targetId);
-
+  // Find their sites first: if a query fails (e.g. a missing index) nothing
+  // has changed yet. Disabling the login first used to leave the person
+  // locked out while their doc still said active and they stayed on sites.
   const sites = db.collection("sites").where("companyId", "==", companyId);
   const [techSites, competentSites] = await Promise.all([
     sites.where("assignedTo", "array-contains", targetId).get(),
     sites.where("assignedCompetentPersons", "array-contains", targetId).get(),
   ]);
+
+  await admin.auth().updateUser(targetId, { disabled: true });
+  await admin.auth().revokeRefreshTokens(targetId);
+
   const batch = db.batch();
   // Remember which sites they were on, so reactivateTechnician can put them
   // back. Skipped if already deactivated: a repeat call finds no sites and
   // must not overwrite the list saved the first time.
   const alreadyInactive = targetSnap.data().active === false;
   batch.update(targetRef, {
-    active: false, deactivatedAt: admin.firestore.FieldValue.serverTimestamp(), deactivatedBy: uid,
+    active: false, deactivatedAt: fsMod().FieldValue.serverTimestamp(), deactivatedBy: uid,
     ...(alreadyInactive ? {} : { sitesBeforeDeactivation: {
       assignedTo: techSites.docs.map((d) => d.id),
       assignedCompetentPersons: competentSites.docs.map((d) => d.id),
     } }),
   });
-  techSites.forEach((d) => batch.update(d.ref, { assignedTo: admin.firestore.FieldValue.arrayRemove(targetId) }));
-  competentSites.forEach((d) => batch.update(d.ref, { assignedCompetentPersons: admin.firestore.FieldValue.arrayRemove(targetId) }));
+  techSites.forEach((d) => batch.update(d.ref, { assignedTo: fsMod().FieldValue.arrayRemove(targetId) }));
+  competentSites.forEach((d) => batch.update(d.ref, { assignedCompetentPersons: fsMod().FieldValue.arrayRemove(targetId) }));
   await batch.commit();
   return { deactivated: true };
 });
@@ -784,6 +811,7 @@ exports.qualifyTrainee = onCall(async (request) => {
   }
   const t = targetSnap.data();
   if (newNumber !== t.techNumber) {
+    requireValidTechNumber(newNumber);
     const taken = await db.collection("technicianLookup").doc(newNumber).get();
     if (taken.exists) throw new HttpsError("already-exists", "That technician number is already in use.");
   }
@@ -798,7 +826,7 @@ exports.qualifyTrainee = onCall(async (request) => {
   }
   batch.set(db.collection("traineeAssignments").doc(targetId), {
     status: "completed",
-    completedAt: admin.firestore.FieldValue.serverTimestamp(),
+    completedAt: fsMod().FieldValue.serverTimestamp(),
     completedBy: uid,
   }, { merge: true });
   await batch.commit();
@@ -883,7 +911,7 @@ exports.inviteAdmin = onCall({ secrets: [RESEND_API_KEY] }, async (request) => {
     companyId,
     active: true,
     canCalibrate: false,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
   });
 
   let emailWarning = null;
@@ -956,8 +984,8 @@ exports.addWorkshop = onCall(async (request) => {
     notes: String(data.notes || "").trim(),
     markPermitFileURL: "",
     active: true,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
+    updatedAt: fsMod().FieldValue.serverTimestamp(),
   });
   return { id: ref.id };
 });
@@ -1068,7 +1096,7 @@ exports.completeMyProfile = onCall(async (request) => {
   const update = {
     idNumber, cellNumber, contactEmail, profilePhotoURL,
     trustedDeviceId: deviceId,
-    profileCompletedAt: admin.firestore.FieldValue.serverTimestamp(),
+    profileCompletedAt: fsMod().FieldValue.serverTimestamp(),
     profileCompletedIp: getCallerIp(request),
     profileCompletedUserAgent: getUserAgent(request),
     ...(isTrainee
@@ -1078,7 +1106,7 @@ exports.completeMyProfile = onCall(async (request) => {
       : { saqccCardPhotoURL }),
   };
   if (existing.profileCompletedAt) {
-    update.deviceHistory = admin.firestore.FieldValue.arrayUnion({
+    update.deviceHistory = fsMod().FieldValue.arrayUnion({
       trustedDeviceId: existing.trustedDeviceId || null,
       profileCompletedAt: existing.profileCompletedAt,
       profileCompletedIp: existing.profileCompletedIp || null,
@@ -1163,8 +1191,8 @@ async function linkedServiceRecords(db, entry) {
     const ids = [entry.technicianId, entry.traineeId].filter(Boolean);
     const snap = await db.collection("serviceEvents")
       .where("recordedBy", "in", ids)
-      .where("recordedAt", ">=", admin.firestore.Timestamp.fromMillis(start))
-      .where("recordedAt", "<", admin.firestore.Timestamp.fromMillis(start + 86400000))
+      .where("recordedAt", ">=", fsMod().Timestamp.fromMillis(start))
+      .where("recordedAt", "<", fsMod().Timestamp.fromMillis(start + 86400000))
       .get();
     const events = snap.docs.map((d) => d.data()).filter((e) => e.companyId === entry.companyId);
     const siteIds = [...new Set(events.map((e) => e.siteId).filter(Boolean))];
@@ -1205,6 +1233,11 @@ exports.createLogbookEntry = onCall(async (request) => {
   }
   await requireProfileComplete(traineeSnap, "log an entry");
   const traineeData = traineeSnap.data();
+  if (traineeData.role !== "trainee") {
+    // Otherwise a technician could open an "entry" under their own name and,
+    // naming themselves as the witness, sign it off too.
+    throw new HttpsError("permission-denied", "Only a trainee can log a logbook entry.");
+  }
   const companyId = traineeData.companyId;
   await requireTraineeModule(db, companyId);
 
@@ -1260,9 +1293,9 @@ exports.createLogbookEntry = onCall(async (request) => {
     technicianSaqcc: witness.saqcc || "",
     status: "draft",
     companyId,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: fsMod().FieldValue.serverTimestamp(),
     createdBy: uid,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: fsMod().FieldValue.serverTimestamp(),
     createdIp: getCallerIp(request),
     createdDeviceId: deviceId,
     createdUserAgent: getUserAgent(request),
@@ -1348,9 +1381,9 @@ exports.signLogbookEntry = onCall(async (request) => {
     technicianName: techData.name || "",
     technicianSaqcc: techData.saqcc || "",
     status: "signed",
-    signedAt: admin.firestore.FieldValue.serverTimestamp(),
+    signedAt: fsMod().FieldValue.serverTimestamp(),
     signedBy: uid,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: fsMod().FieldValue.serverTimestamp(),
     signedIp: getCallerIp(request),
     signedDeviceId: deviceId,
     signedUserAgent: getUserAgent(request),
@@ -1403,16 +1436,21 @@ exports.saveMonthlyCheck = onCall(async (request) => {
   }
 
   const docId = `${siteId}_${month}`;
-  await db.collection("monthlyChecks").doc(docId).set({
+  const payload = {
     siteId, companyId, month, checkedByName,
     checkedBy: uid,
     recordedByName: selfData.name || "",
     results, faultNotes, notes,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: fsMod().FieldValue.serverTimestamp(),
     savedIp: getCallerIp(request),
     savedDeviceId: deviceId,
     savedUserAgent: getUserAgent(request),
-  }, { merge: true });
+  };
+  // mergeFields, not merge:true — merge deep-merges the results/faultNotes
+  // maps, so an item cleared or changed from "fault" kept its old value and
+  // note and still showed under "Faults recorded". mergeFields replaces each
+  // listed field whole and leaves any other field on the doc alone.
+  await db.collection("monthlyChecks").doc(docId).set(payload, { mergeFields: Object.keys(payload) });
   return { saved: true };
 });
 
@@ -1466,7 +1504,7 @@ exports.signToolboxTalk = onCall(async (request) => {
     // talk's attendees can find "who's completed mandatory topic X and when"
     // without joining back to each parent doc.
     mandatoryTopicId: talkSnap.data().mandatoryTopicId || null,
-    signedAt: admin.firestore.FieldValue.serverTimestamp(),
+    signedAt: fsMod().FieldValue.serverTimestamp(),
     signedIp: getCallerIp(request),
     signedDeviceId: deviceId,
     signedUserAgent: getUserAgent(request),
@@ -1533,7 +1571,7 @@ exports.recordServiceEvent = onDocumentWrittenWithAuthContext("equipment/{eqId}"
     recordedBy: actorId,
     recordedByName: actorName,
     recordedVia: event.authType || null,
-    recordedAt: admin.firestore.FieldValue.serverTimestamp(),
+    recordedAt: fsMod().FieldValue.serverTimestamp(),
   });
 });
 
@@ -1566,7 +1604,7 @@ ACTIVITY_COLLECTIONS.forEach((collectionId) => {
         .firestore()
         .collection("companies")
         .doc(companyId)
-        .set({ lastActivityAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        .set({ lastActivityAt: fsMod().FieldValue.serverTimestamp() }, { merge: true });
     }
   );
 });

@@ -9,6 +9,14 @@
       ]
     },
     {
+      "collectionGroup": "sites",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "assignedTo", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "companyId", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "toolboxTalks",
       "queryScope": "COLLECTION",
       "fields": [

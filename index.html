@@ -1932,9 +1932,15 @@ function doLogin(){
   const btn = document.getElementById('loginBtn');
   if(btn.disabled) return;   // a second tap while the first sign-in is still running
   btn.disabled = true; btn.textContent = 'Signing in…';
+  // The lookup runs inside the promise chain: .doc() throws synchronously on
+  // a number containing "/" (e.g. a SAQCC number typed by mistake), which
+  // used to escape this handler and leave the button stuck on "Signing in…".
   const signIn = identifier.includes('@')
     ? auth.signInWithEmailAndPassword(identifier, password)
-    : db.collection('technicianLookup').doc(identifier).get().then(doc=>{
+    : Promise.resolve().then(()=>{
+        if(identifier.includes('/')){ const err = new Error(); err.code = 'vf/no-tech-number'; throw err; }
+        return db.collection('technicianLookup').doc(identifier).get();
+      }).then(doc=>{
         if(!doc.exists){ const err = new Error(); err.code = 'vf/no-tech-number'; throw err; }
         return auth.signInWithEmailAndPassword(doc.data().email, password);
       });
@@ -9645,7 +9651,9 @@ async function saveMonthlyCheck(){
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
       const docId = currentSiteId + '_' + month;
-      await db.collection('monthlyChecks').doc(docId).set(payload, {merge:true});
+      // mergeFields, not merge:true: merge deep-merges the results/faultNotes
+      // maps, so clearing or un-faulting an item never reached the record.
+      await db.collection('monthlyChecks').doc(docId).set(payload, {mergeFields: Object.keys(payload)});
     }
     toast('Monthly check saved');
     await loadMonthlyChecks(currentSiteId);

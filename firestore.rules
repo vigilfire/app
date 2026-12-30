@@ -171,14 +171,18 @@ service cloud.firestore {
       // extra admins or technicians past the seat limit; qualifying a trainee
       // goes through the seat-checked `qualifyTrainee` function. The fraud-tracking
       // baseline written by completeMyProfile is also locked, so the record
-      // of which device/IP set up a profile stays trustworthy.
+      // of which device/IP set up a profile stays trustworthy. `techNumber`
+      // is locked because it must match the person's technicianLookup entry
+      // (only createTechnician/qualifyTrainee keep the two in step), and the
+      // deactivation record belongs to deactivateTechnician/reactivateTechnician.
       allow create, delete: if false;
       allow update: if myCompanyWritable() && (
         isCompanyAdmin(resource.data.companyId)
         && request.resource.data.companyId == resource.data.companyId
         && request.resource.data.role == resource.data.role
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'active', 'email', 'createdAt', 'consentConfirmedBy', 'consentConfirmedAt',
+          'active', 'email', 'techNumber', 'createdAt', 'consentConfirmedBy', 'consentConfirmedAt',
+          'deactivatedAt', 'deactivatedBy', 'sitesBeforeDeactivation',
           'trustedDeviceId', 'deviceHistory',
           'profileCompletedAt', 'profileCompletedIp', 'profileCompletedUserAgent'
         ])

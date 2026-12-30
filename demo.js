@@ -284,9 +284,19 @@
         let after;
         if (op.type === 'delete') after = undefined;
         else if (op.type === 'set') {
-          after = (op.opts && (op.opts.merge || op.opts.mergeFields))
-            ? mergeInto(before ? clone(before) : {}, op.data)
-            : resolveWrite(op.data, undefined);
+          if (op.opts && Array.isArray(op.opts.mergeFields)) {
+            // Each listed (top-level) field is replaced whole, the rest kept.
+            after = before ? clone(before) : {};
+            op.opts.mergeFields.forEach((k) => {
+              if (!(k in op.data)) return;
+              const r = resolveWrite(op.data[k], after[k]);
+              if (r === DELETE || r === undefined) delete after[k]; else after[k] = r;
+            });
+          } else {
+            after = (op.opts && op.opts.merge)
+              ? mergeInto(before ? clone(before) : {}, op.data)
+              : resolveWrite(op.data, undefined);
+          }
         } else {
           after = clone(store.get(op.path));
           for (const key of Object.keys(op.data)) {
@@ -493,6 +503,8 @@
   const isValidEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || ''));
   const str = (v) => String(v || '').trim();
 
+  const TECH_NUMBER_RE = /^[A-Za-z0-9_-]{1,40}$/;
+  const TECH_NUMBER_MSG = 'A technician number may only use letters, numbers, hyphens and underscores (no spaces, slashes or other symbols).';
   const LOGBOOK = { LATE_ENTRY_FLAG_DAYS: 2, MAX_BACKDATE_DAYS: 14, LATE_SIGNOFF_FLAG_DAYS: 7, BATCH_WINDOW_MINUTES: 10, BATCH_COUNT: 5, MAX_LINKED_RECORDS: 20, MIN_COMMENTS: 30 };
   const LOGBOOK_FIELDS = [
     ['task', 'Task or job', 10], ['equipment', 'Equipment or system worked on', 3], ['procedure', 'Procedure followed', 80],
@@ -559,6 +571,7 @@
       const name = str(data.name), techNumber = str(data.techNumber), password = String(data.password || '');
       const role = ['technician', 'trainee', 'competent'].includes(data.role) ? data.role : 'technician';
       if (!name || !techNumber) throw httpsError('invalid-argument', 'Name and technician number are required.');
+      if (!TECH_NUMBER_RE.test(techNumber)) throw httpsError('invalid-argument', TECH_NUMBER_MSG);
       if (password.length < 8) throw httpsError('invalid-argument', 'Set a password of at least 8 characters.');
       if (!data.consentConfirmed) throw httpsError('failed-precondition', 'Confirm the technician has been informed and consents before creating their account.');
       if (store.has('technicianLookup/' + techNumber)) throw httpsError('already-exists', 'That technician number is already in use.');
@@ -643,6 +656,7 @@
       if (!newNumber) throw httpsError('invalid-argument', 'Enter a technician number.');
       const t = getDoc('technicians/' + targetId);
       if (!t || t.companyId !== m.companyId || t.role !== 'trainee') throw httpsError('not-found', 'Trainee not found.');
+      if (newNumber !== t.techNumber && !TECH_NUMBER_RE.test(newNumber)) throw httpsError('invalid-argument', TECH_NUMBER_MSG);
       if (newNumber !== t.techNumber && store.has('technicianLookup/' + newNumber)) throw httpsError('already-exists', 'That technician number is already in use.');
       const batch = db.batch();
       batch.update(db.collection('technicians').doc(targetId), { role: 'technician', techNumber: newNumber });
@@ -714,6 +728,7 @@
     async createLogbookEntry(data) {
       const t = me();
       requireProfileComplete(t, 'log an entry');
+      if (t.role !== 'trainee') throw httpsError('permission-denied', 'Only a trainee can log a logbook entry.');
       const date = str(data.date), technicianId = str(data.technicianId), deviceId = str(data.deviceId);
       const fields = readLogbookFields(data);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpsError('invalid-argument', 'Pick a date.');
@@ -792,11 +807,12 @@
       const site = getDoc('sites/' + siteId);
       if (!site || site.companyId !== t.companyId) throw httpsError('not-found', 'Site not found.');
       if (!(site.assignedCompetentPersons || []).includes(t.uid)) throw httpsError('permission-denied', 'You are not assigned to this site.');
-      await db.collection('monthlyChecks').doc(`${siteId}_${month}`).set({
+      const payload = {
         siteId, companyId: t.companyId, month, checkedByName: str(data.checkedByName), checkedBy: t.uid, recordedByName: t.name || '',
         results: isPlain(data.results) ? data.results : {}, faultNotes: isPlain(data.faultNotes) ? data.faultNotes : {}, notes: str(data.notes),
         updatedAt: FieldValue.serverTimestamp(), savedIp: IP, savedDeviceId: deviceId, savedUserAgent: ua(),
-      }, { merge: true });
+      };
+      await db.collection('monthlyChecks').doc(`${siteId}_${month}`).set(payload, { mergeFields: Object.keys(payload) });
       return { saved: true };
     },
 

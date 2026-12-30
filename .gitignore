@@ -15,3 +15,9 @@ ui-debug*.log
 scripts/node_modules/
 scripts/*serviceAccount*.json
 scripts/*.key.json
+
+# Emulator tests (tests/) — dependencies only; the test files are committed.
+tests/node_modules/
+storage-debug*.log
+database-debug*.log
+pubsub-debug*.log
