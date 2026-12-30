@@ -251,10 +251,9 @@ const db = firebase.firestore();
 // Functions source, and the marketing site, so all three must be updated
 // together when a price or allowance changes. Prices are the published Rand
 // figures (excl. VAT) on the marketing site's #pricing section.
-const CORE_PRICE = 2499;
+const CORE_PRICE = 3499;                       // includes the former Client Module
 const CORE_INCLUDED_ADMINS = 1;
 const CORE_INCLUDED_TECHNICIANS = 3;
-const CLIENT_MODULE_PRICE = 1599;
 const TRAINEE_MODULE_PRICE = 1449;             // includes 2 trainees
 const TRAINEE_MODULE_INCLUDED_TRAINEES = 2;
 const WORKSHOP_MODULE_PRICE = 1899;
@@ -266,11 +265,11 @@ const ADDON_PRICES = {
   extraTrainee: 149,
   extraWorkshop: 1279,
 };
-const MODULE_LABEL = { clientModule: 'Client', traineeModule: 'Trainee', workshopModule: 'Workshop', auditingModule: 'Auditing' };
+const MODULE_LABEL = { traineeModule: 'Trainee', workshopModule: 'Workshop', auditingModule: 'Auditing' };
 const STATUS_LABEL = { trialing: 'Trialing', active: 'Active', past_due: 'Past due', canceled: 'Canceled' };
 
 // There's only one base tier (Core) now — every company independently buys
-// whichever of the 4 modules it needs. Matches functions/pricing.js
+// whichever of the 3 modules it needs. Matches functions/pricing.js
 // exactly, since that's what actually enforces the corresponding limits.
 function calculateMonthlyPrice(company){
   const m = (company && company.modules) || {};
@@ -278,7 +277,6 @@ function calculateMonthlyPrice(company){
   let total = CORE_PRICE
     + (a.extraTechnicians||0) * ADDON_PRICES.extraTechnician
     + (a.extraAdmins||0) * ADDON_PRICES.extraAdmin;
-  if(m.clientModule) total += CLIENT_MODULE_PRICE;
   if(m.traineeModule) total += TRAINEE_MODULE_PRICE + (a.extraTrainees||0) * ADDON_PRICES.extraTrainee;
   if(m.workshopModule) total += WORKSHOP_MODULE_PRICE;
   if(m.auditingModule) total += AUDITING_MODULE_PRICE + (a.extraWorkshops||0) * ADDON_PRICES.extraWorkshop;
@@ -533,14 +531,6 @@ function moduleAddonControlsHTML(prefix, onChangeFn, modules, addOns){
 
     <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--line);">
       <label style="margin-top:0; display:flex; align-items:center; gap:10px;">
-        <input type="checkbox" id="${prefix}-module-clientModule" style="width:auto;" ${modules.clientModule?'checked':''} ${oc}>
-        Client Module
-      </label>
-      <div class="hint">Certificate of Maintenance, Pressure Test Report, Recharge Report, Condemned Unit report, and emailing reports direct to a client.</div>
-    </div>
-
-    <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--line);">
-      <label style="margin-top:0; display:flex; align-items:center; gap:10px;">
         <input type="checkbox" id="${prefix}-module-traineeModule" style="width:auto;" ${modules.traineeModule?'checked':''} ${oc}>
         Trainee Module
       </label>
@@ -573,7 +563,6 @@ function moduleAddonControlsHTML(prefix, onChangeFn, modules, addOns){
 // the other.
 function readModuleAddonControls(prefix){
   const modules = {
-    clientModule: document.getElementById(`${prefix}-module-clientModule`).checked,
     traineeModule: document.getElementById(`${prefix}-module-traineeModule`).checked,
     workshopModule: document.getElementById(`${prefix}-module-workshopModule`).checked,
     auditingModule: document.getElementById(`${prefix}-module-auditingModule`).checked,
@@ -617,10 +606,9 @@ function openQuoteBuilder(){
 function closeQuoteBuilder(){ document.getElementById('quoteModal').hidden = true; }
 function onQuoteChange(){
   const { modules, addOns } = readModuleAddonControls('quote');
-  const lines = [`Vigil Core — R${CORE_PRICE}/mo (1 admin, 3 technicians, unlimited sites)`];
+  const lines = [`Vigil Core — R${CORE_PRICE}/mo (1 admin, 3 technicians, unlimited sites, client reports & emailing)`];
   if(addOns.extraTechnicians) lines.push(`+${addOns.extraTechnicians} extra technician${addOns.extraTechnicians===1?'':'s'} — R${addOns.extraTechnicians*ADDON_PRICES.extraTechnician}/mo`);
   if(addOns.extraAdmins) lines.push(`+${addOns.extraAdmins} extra admin${addOns.extraAdmins===1?'':'s'} — R${addOns.extraAdmins*ADDON_PRICES.extraAdmin}/mo`);
-  if(modules.clientModule) lines.push(`Client Module — R${CLIENT_MODULE_PRICE}/mo`);
   if(modules.traineeModule){
     lines.push(`Trainee Module — R${TRAINEE_MODULE_PRICE}/mo (2 trainees included)`);
     if(addOns.extraTrainees) lines.push(`+${addOns.extraTrainees} extra trainee${addOns.extraTrainees===1?'':'s'} — R${addOns.extraTrainees*ADDON_PRICES.extraTrainee}/mo`);

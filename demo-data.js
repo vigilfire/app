@@ -89,10 +89,10 @@
     const NOW = new Date();
 
     /* ------------------------------ company ------------------------------ */
-    // Vigil Core + all 4 feature modules, so every screen of the demo works.
-    // The add-on allowances are the same generous ones the pricing migration
-    // grandfathers in.
-    const modules = { clientModule: true, traineeModule: true, workshopModule: true, auditingModule: true };
+    // Vigil Core (which includes the client reports) + all 3 feature modules,
+    // so every screen of the demo works. The add-on allowances are the same
+    // generous ones the pricing migration grandfathers in.
+    const modules = { traineeModule: true, workshopModule: true, auditingModule: true };
     const addOns = { extraTechnicians: 50, extraAdmins: 10, extraTrainees: 50, extraWorkshops: 20 };
     await db.collection("companies").doc(COMPANY_ID).set({
       name: "Vigil Fire Demo (Pty) Ltd",

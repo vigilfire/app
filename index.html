@@ -1829,18 +1829,16 @@ let currentProfile = null; // technicians/{uid} doc data
 let currentRole = null;
 let currentCompanyId = null;  // this technician's tenant — scopes every multi-tenant read/write
 let currentCompanyAddons = {};  // { modules: {...}, addOns: {...} } — mirror of companies/{companyId}, see companyAddons/{companyId}
-// Vigil Core + 4 feature modules (Client / Trainee / Workshop / Auditing),
-// mirrored here from firestore.rules' identically-named checks (see
-// hasClientModule()/hasTraineeModule()/hasWorkshopModule()/hasAuditAddon()
-// there and requireCompanyModule() in functions/index.js) so the UI hides
-// what the server would refuse anyway, instead of showing a button that
-// just errors. Seat limits (technicians/admins/trainees) are enforced once,
-// at account-creation time (createTechnician/inviteAdmin server-side), not
-// as a per-screen gate here.
-function hasClientModule(){
-  const m = currentCompanyAddons && currentCompanyAddons.modules;
-  return !!(m && m.clientModule);
-}
+// Vigil Core + 3 feature modules (Trainee / Workshop / Auditing), mirrored
+// here from firestore.rules' identically-named checks (see
+// hasTraineeModule()/hasWorkshopModule()/hasAuditAddon() there and
+// requireCompanyModule() in functions/index.js) so the UI hides what the
+// server would refuse anyway, instead of showing a button that just errors.
+// The client reports (certificate, pressure test, recharge, condemned units,
+// emailing documents) used to be a separate Client Module; they're part of
+// Vigil Core now, so they have no gate. Seat limits (technicians/admins/
+// trainees) are enforced once, at account-creation time (createTechnician/
+// inviteAdmin server-side), not as a per-screen gate here.
 function hasTraineeModule(){
   const m = currentCompanyAddons && currentCompanyAddons.modules;
   return !!(m && m.traineeModule);
@@ -4512,7 +4510,6 @@ async function openReconditioningReport(){
 // verification log (see the Weekly verification tab / `calibrations`
 // collection), rather than duplicating either as separate data entry.
 async function openPressureTestAnalysisReport(){
-  if(!hasClientModule()){ toast('The Client Module isn\'t included on your company\'s account'); return; }
   toast('Building report…');
   await loadCompanySettings();
   const co = companySettings || {};
@@ -6085,7 +6082,6 @@ async function openCertificate(siteId, opts){
   opts = opts || {};
   const say = m => { if(!opts.silent) toast(m); };
   if(currentRole !== 'admin'){ say('Only an administrator can generate the certificate'); return opts.silent ? {error:'Admins only'} : undefined; }
-  if(!hasClientModule()){ say('The Client Module isn\'t included on your company\'s account'); return opts.silent ? {error:'Client Module not active'} : undefined; }
   const site = sitesCache.find(s=>s.id===siteId);
   if(!site){ say('Site not found'); return opts.silent ? {error:'Site not found'} : undefined; }
   if(!site.completed){ say('Mark this site complete before generating a certificate'); return opts.silent ? {error:'Site not completed'} : undefined; }
@@ -6340,7 +6336,6 @@ async function openCondemnedReport(siteId, opts){
   opts = opts || {};
   const say = m => { if(!opts.silent) toast(m); };
   if(currentRole !== 'admin'){ say('Only an administrator can generate the condemned units notice'); return opts.silent ? {error:'Admins only'} : undefined; }
-  if(!hasClientModule()){ say('The Client Module isn\'t included on your company\'s account'); return opts.silent ? {error:'Client Module not active'} : undefined; }
   const site = sitesCache.find(s=>s.id===siteId);
   if(!site){ say('Site not found'); return opts.silent ? {error:'Site not found'} : undefined; }
   say('Building condemned units notice…');
@@ -6471,7 +6466,6 @@ function certDocumentHTML(inner, title){
 let emailSiteId = null;   // which site the open "Email to site" screen is for
 async function openEmailSite(siteId, backView){
   if(currentRole !== 'admin'){ toast('Only an administrator can email site documents'); return; }
-  if(!hasClientModule()){ toast('The Client Module isn\'t included on your company\'s account'); return; }
   if(!siteId){ toast('Choose a single site above'); return; }
   const site = sitesCache.find(s=>s.id===siteId);
   if(!site){ toast('Site not found'); return; }
@@ -8907,13 +8901,12 @@ function showReport(title, innerHTML, backView){
   showView('view-report');
 }
 // The training report reads toolbox-talk data (Workshop module) and the
-// condemned units summary reads sites and equipment (Client module); neither
-// needs the Auditing module, so they live under Reports for any company that has
-// the module its data belongs to. Hide the buttons for one that doesn't.
+// condemned units summary reads sites and equipment (Vigil Core — the former
+// Client Module is part of Core now); neither needs the Auditing module, so they
+// live under Reports. Hide the training button for a company without Workshop.
 function applyReportModules(){
-  const t = document.getElementById('reportTrainingBtn'), c = document.getElementById('reportsCompanyGroup');
+  const t = document.getElementById('reportTrainingBtn');
   if(t) t.style.display = hasWorkshopModule() ? '' : 'none';
-  if(c) c.style.display = hasClientModule() ? '' : 'none';
 }
 function reportSiteId(){
   const v = document.getElementById('exportSiteFilter').value;
@@ -8924,7 +8917,6 @@ function checklistUL(def, values){
 }
 
 async function openPressureTestReport(){
-  if(!hasClientModule()){ toast('The Client Module isn\'t included on your company\'s account'); return; }
   const siteId = reportSiteId();
   if(!siteId){ toast('Choose a single site for this report'); return; }
   const site = sitesCache.find(s=>s.id===siteId);
@@ -8969,7 +8961,6 @@ async function openPressureTestReport(){
 }
 
 async function openRechargeReport(){
-  if(!hasClientModule()){ toast('The Client Module isn\'t included on your company\'s account'); return; }
   const siteId = reportSiteId();
   if(!siteId){ toast('Choose a single site for this report'); return; }
   const site = sitesCache.find(s=>s.id===siteId);
@@ -9487,7 +9478,6 @@ async function openTrainingComplianceReport(backView){
    sites and equipment, not audit data) and on the Audit tab's rejection row;
    `backView` is where Back returns to ('view-audit' from Audit, else Reports). */
 async function openCondemnedUnitsSummaryReport(backView){
-  if(!hasClientModule()){ toast('Condemned units are part of the Client Module, which isn\'t switched on for your company'); return; }
   toast('Building report…');
   await loadCompanySettings();
   let items = [];

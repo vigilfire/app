@@ -155,41 +155,44 @@ The bottom-nav **Calib.** tab is now **Verify**, and the "Calibration register" 
 - `functions/index.js`: no change this round (the `ACTIVITY_COLLECTIONS` additions for `branches`/`vehicles`/`companyDocuments`/`calibrationCertificates` were already deployed).
 - No backfill needed — every company (new or existing) has no `companyAddons` doc until a superadmin ticks the checkbox for them, and a missing doc means "off."
 
-## Vigil Core + module pricing (Client / Trainee / Workshop / Auditing)
+## Vigil Core + module pricing (Trainee / Workshop / Auditing)
 
 There's no named-plan tier any more — every company is on **Vigil Core**
 (seats + core servicing, described below) and independently buys whichever
-of 4 feature modules it needs. `functions/pricing.js` (mirrored inline in
+of 3 feature modules it needs. `functions/pricing.js` (mirrored inline in
 `admin.html`, same "no shared build step" reasoning as everywhere else this
-pattern is used) is the source of truth. Prices are placeholders (no Rand
-figures were given for this pricing round) — replace before relying on the
-MRR figure.
+pattern is used) is the source of truth, and the marketing site's #pricing
+section publishes the same figures — change all three together. All prices
+exclude VAT.
 
-**Vigil Core — R499/mo, included with every company:**
+**Vigil Core — R3,499/mo, included with every company:**
 1 admin login, 3 technician logins, unlimited sites, maintenance forms, the
-printable site register, and Vigil Fire's own branding on its outputs.
+printable site register, and the client reports: Certificate of
+Maintenance, Pressure Test Report, Recharge Report, Condemned Unit report
+(incl. the 7-day client response flow), and emailing any of these direct to
+a client. (Those reports were a separate R1,599 Client Module until it was
+folded into Core.)
 
-**The 4 modules, each an independent flat monthly add-on:**
+**The 3 modules, each an independent flat monthly add-on:**
 
 | Module | Price | Unlocks |
 |---|---|---|
-| **Client** | R349/mo | Certificate of Maintenance, Pressure Test Report, Recharge Report, Condemned Unit report (incl. the 7-day client response flow), and emailing any of these direct to a client. |
-| **Trainee** | R249/mo | Trainee logbook and competency tracking. Includes 2 trainee logins. |
-| **Workshop** | R349/mo | Weekly verification, toolbox talks, and mandatory training — functions and reports. |
-| **Auditing** | R399/mo | Everything under the Audit tab: Company Documents, Employees, Vehicles, Workshops, Calibration register, and technician/workshop tool registers. Includes 1 workshop. |
+| **Trainee** | R1,449/mo | Trainee logbook and competency tracking. Includes 2 trainee logins. |
+| **Workshop** | R1,899/mo | Weekly verification, toolbox talks, and mandatory training — functions and reports. |
+| **Auditing** | R1,999/mo | Everything under the Audit tab: Company Documents, Employees, Vehicles, Workshops, Calibration register, and technician/workshop tool registers. Includes 1 workshop. |
 
 The Competent Person role isn't part of this pricing model at all —
 account creation is completely ungated, same as before any pricing work
-touched this codebase (it predates the Client/Trainee/Workshop/Auditing
+touched this codebase (it predates the module
 split and doesn't map cleanly onto any one module).
 
 Add-ons stack on top of Core and, where relevant, their module:
 
 - **Extra technician** — R249/mo each, beyond Core's 3 included.
 - **Extra admin** — R149/mo each, beyond Core's 1 included.
-- **Extra trainee** — R99/mo each, beyond the Trainee Module's 2 included
+- **Extra trainee** — R149/mo each, beyond the Trainee Module's 2 included
   (only meaningful once that module is bought).
-- **Extra workshop** — R279/mo each, beyond the Auditing Module's 1
+- **Extra workshop** — R1,279/mo each, beyond the Auditing Module's 1
   included (only meaningful once that module is bought).
 
 ### Where the modules/add-ons actually live
@@ -222,8 +225,7 @@ to-read doc — every time either changes:
 Every company that existed before this pricing model shipped has no
 `modules` field at all yet, and every enforcement point (Cloud Functions'
 `requireCompanyModule()`/`requireAddOnCapacity()`, `firestore.rules`'
-`hasClientModule()`/`hasTraineeModule()`/`hasWorkshopModule()`/
-`hasAuditAddon()`) would otherwise read that as every module off. Rather
+`hasTraineeModule()`/`hasWorkshopModule()`/`hasAuditAddon()`) would otherwise read that as every module off. Rather
 than lock existing customers out, `scripts/migrate-to-addons-pricing.js`
 backfills every such company with all 4 modules on and a deliberately
 generous `addOns` object (50 extra technicians, 10 extra admins, 50 extra
@@ -247,12 +249,11 @@ re-run; it only touches companies still missing `modules`.
   workshop allowance before creating a `branches` doc. A separate
   `requireCompanyModule(db, companyId, moduleKey, label)` helper is the live,
   ongoing gate for each module's Cloud-Function-mediated actions
-  (`emailSiteDocuments` needs the Client Module; `createLogbookEntry`/
+  (`createLogbookEntry`/
   `signLogbookEntry` need the Trainee Module; `signToolboxTalk` needs the
   Workshop Module) — a company that switches a module off loses that action
   immediately, not just at the next seat check.
-- **`firestore.rules`**: `hasClientModule()`/`hasTraineeModule()`/
-  `hasWorkshopModule()` each gate their collections' read *and* write
+- **`firestore.rules`**: `hasTraineeModule()`/`hasWorkshopModule()` each gate their collections' read *and* write
   (`traineeAssignments`/`traineeCompetencies`/`logbookEntries` for Trainee;
   `calibrations`/`toolboxTalks`/`mandatoryTopics` for Workshop).
   `hasAuditAddon(companyId)` now checks `companyModules(companyId
@@ -261,14 +262,14 @@ re-run; it only touches companies still missing `modules`.
   Module, a deliberate call to avoid splitting the Audit tab's UI across
   two module flags). Monthly checks (Competent Person) stay fully ungated,
   consistent with that role sitting outside this pricing model entirely.
-- **`index.html`**: `hasClientModule()`/`hasTraineeModule()`/
-  `hasWorkshopModule()`/`hasAuditPack()` each read the `companyAddons`
-  mirror. The Client Module gates `openCertificate`/
-  `openPressureTestReport`/`openRechargeReport`/`openCondemnedReport`/
-  `openEmailSite` (toast-and-return guards, matching every other role gate
-  already in this codebase) — note the printable **site register stays a
-  Core feature**, ungated, even though the certificate right next to it in
-  the Reports tab needs the Client Module. The Trainee/Workshop Modules
+- **`index.html`**: `hasTraineeModule()`/`hasWorkshopModule()`/
+  `hasAuditPack()` each read the `companyAddons` mirror. The client reports
+  (`openCertificate`/`openPressureTestReport`/`openRechargeReport`/
+  `openCondemnedReport`/`openEmailSite`, and `emailSiteDocuments`
+  server-side) were a separate Client Module; that was folded into Vigil
+  Core (now R3,499/month), so they're ungated. A leftover
+  `modules.clientModule` flag on older company docs is simply ignored. The
+  Trainee/Workshop Modules
   gate their nav tabs and a `TRAINEE_VIEWS`/`WORKSHOP_VIEWS` navigation
   guard in `showView()`, same pattern as `AUDIT_VIEWS`.
 

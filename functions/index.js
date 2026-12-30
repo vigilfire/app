@@ -192,7 +192,8 @@ exports.emailSiteDocuments = onCall(
     requireActive(techSnap);
     const techData = techSnap.data();
     await requireCompanyWritable(db, techData.companyId);
-    await requireClientModule(db, techData.companyId);
+    // No module check: emailing documents is part of Vigil Core (it was the
+    // Client Module until that was folded into Core).
 
     const data = request.data || {};
     const siteId = String(data.siteId || "").trim();
@@ -366,7 +367,6 @@ exports.grantSuperadmin = onCall(async (request) => {
 function sanitizeModules(input) {
   input = input || {};
   return {
-    clientModule: input.clientModule === true,
     traineeModule: input.traineeModule === true,
     workshopModule: input.workshopModule === true,
     auditingModule: input.auditingModule === true,
@@ -448,7 +448,7 @@ exports.createCompany = onCall({ secrets: [RESEND_API_KEY] }, async (request) =>
   // Mirrors modules/addOns onto companyAddons — the doc a company's own
   // signed-in users can actually read (companies/{id} stays superadmin-
   // only). See firestore.rules' companyModules() and index.html's
-  // hasClientModule()/hasTraineeModule()/hasWorkshopModule()/hasAuditPack().
+  // hasTraineeModule()/hasWorkshopModule()/hasAuditPack().
   batch.set(db.collection("companyAddons").doc(companyId), {
     modules,
     addOns,
@@ -552,7 +552,7 @@ async function requireAddOnCapacity(db, companyId, role) {
   }
 }
 
-// Each of the 4 modules is a live, ongoing gate, not just a check at the
+// Each of the 3 modules is a live, ongoing gate, not just a check at the
 // moment something was created — a company that switches a module off
 // loses the corresponding feature immediately, same as the matching
 // hasXModule() checks in firestore.rules and index.html.
@@ -563,7 +563,6 @@ async function requireCompanyModule(db, companyId, moduleKey, label) {
     throw new HttpsError("permission-denied", `The ${label} isn't active for this company.`);
   }
 }
-const requireClientModule = (db, companyId) => requireCompanyModule(db, companyId, "clientModule", "Client Module");
 const requireTraineeModule = (db, companyId) => requireCompanyModule(db, companyId, "traineeModule", "Trainee Module");
 const requireWorkshopModule = (db, companyId) => requireCompanyModule(db, companyId, "workshopModule", "Workshop Module");
 const requireAuditingModule = (db, companyId) => requireCompanyModule(db, companyId, "auditingModule", "Auditing Module");

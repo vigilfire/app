@@ -83,7 +83,7 @@ service cloud.firestore {
     // generous backfill via scripts/migrate-to-addons-pricing.js instead of
     // being silently left at that default.
     // Always returns a map, never null — chaining a further field lookup
-    // (e.g. `.clientModule`) straight off a possibly-null value is a rules
+    // (e.g. `.traineeModule`) straight off a possibly-null value is a rules
     // evaluation error, not a graceful false, so this guards the "company
     // exists but has no modules field yet" case explicitly rather than
     // relying on that.
@@ -91,9 +91,8 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/companies/$(companyId);
       return (exists(path) && 'modules' in get(path).data) ? get(path).data.modules : {};
     }
-    function hasClientModule(companyId) {
-      return isSuperadmin() || companyModules(companyId).clientModule == true;
-    }
+    // (No client-reports check: what was the Client Module is part of Vigil
+    // Core now, open to every company.)
     function hasTraineeModule(companyId) {
       return isSuperadmin() || companyModules(companyId).traineeModule == true;
     }
@@ -134,8 +133,8 @@ service cloud.firestore {
     match /companyAddons/{companyId} {
       // Client-readable mirror of companies/{companyId}'s modules/addOns —
       // read by any signed-in member of the company (not just its admin),
-      // since every role's own client needs it: to hide/show the Client/
-      // Trainee/Workshop/Auditing module screens (hasClientModule() etc. in
+      // since every role's own client needs it: to hide/show the
+      // Trainee/Workshop/Auditing module screens (hasTraineeModule() etc. in
       // index.html). Written by admin.html whenever a superadmin edits a
       // company's modules/add-ons. Nothing on this doc is admin-only-
       // sensitive the way companies/{id}'s notes/usage fields are.
