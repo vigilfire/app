@@ -145,12 +145,14 @@ service cloud.firestore {
     match /technicians/{uid} {
       // A technicians doc holds personal information (ID number, cell, IP and
       // device history, photo/document URLs), so only the person themselves
-      // and their own company's admins may read it. Colleagues who need a
-      // name list — a trainee picking the witnessing technician, a technician
+      // and their own company's admins may read it — not the Vigil Fire
+      // superadmin either: a company's documents are that company's alone.
+      // (admin.html's staff table gets name/role/active/last sign-in from the
+      // listCompanyStaff Cloud Function instead.) Colleagues who need a name
+      // list — a trainee picking the witnessing technician, a technician
       // inviting people to a toolbox talk — read `staffDirectory` instead.
       allow read: if isSignedIn() && (
         request.auth.uid == uid
-        || isSuperadmin()
         || isCompanyAdmin(resource.data.companyId)
       );
       // Provisioning (and the seat-limit check that guards it) happens only in
@@ -200,7 +202,7 @@ service cloud.firestore {
     // exists so colleagues can pick each other from a list without being
     // able to read each other's full technicians doc.
     match /staffDirectory/{uid} {
-      allow read: if isSuperadmin() || (isSignedIn() && myCompanyId() == resource.data.companyId);
+      allow read: if isSignedIn() && myCompanyId() == resource.data.companyId;
       allow write: if false;
     }
 
@@ -450,7 +452,7 @@ service cloud.firestore {
     // granted the `canCalibrate` permission; only an admin may change or remove one.
     // Workshop Module feature.
     match /calibrations/{id} {
-      allow read:   if hasWorkshopModule(resource.data.companyId) && (isSuperadmin() || isCompanyAdmin(resource.data.companyId) || (isSignedIn() && myCompanyId() == resource.data.companyId));
+      allow read:   if hasWorkshopModule(resource.data.companyId) && (isCompanyAdmin(resource.data.companyId) || (isSignedIn() && myCompanyId() == resource.data.companyId));
       allow create: if myCompanyWritable() && hasWorkshopModule(request.resource.data.companyId) && (
         isCompanyAdmin(request.resource.data.companyId)
         || (canCalibrate() && myCompanyId() == request.resource.data.companyId)
@@ -465,7 +467,7 @@ service cloud.firestore {
     // so an uninvited technician or trainee can neither see nor sign a talk
     // they weren't asked to attend. Workshop Module feature.
     match /toolboxTalks/{id} {
-      allow read:   if hasWorkshopModule(resource.data.companyId) && (isSuperadmin() || isCompanyAdmin(resource.data.companyId)
+      allow read:   if hasWorkshopModule(resource.data.companyId) && (isCompanyAdmin(resource.data.companyId)
         || (isSignedIn() && myCompanyId() == resource.data.companyId && request.auth.uid in resource.data.invitedIds));
       allow create: if myCompanyWritable() && hasWorkshopModule(request.resource.data.companyId) && (
         isCompanyAdmin(request.resource.data.companyId)
@@ -493,7 +495,7 @@ service cloud.firestore {
     // this list for its topic dropdown, and a technician permitted to create
     // a talk won't necessarily have visited any admin-only screen.
     match /mandatoryTopics/{id} {
-      allow read:   if hasWorkshopModule(resource.data.companyId) && (isSuperadmin() || isCompanyAdmin(resource.data.companyId) || (isSignedIn() && myCompanyId() == resource.data.companyId));
+      allow read:   if hasWorkshopModule(resource.data.companyId) && (isCompanyAdmin(resource.data.companyId) || (isSignedIn() && myCompanyId() == resource.data.companyId));
       allow create: if myCompanyWritable() && isCompanyAdmin(request.resource.data.companyId) && hasWorkshopModule(request.resource.data.companyId);
       allow update, delete: if myCompanyWritable() && isCompanyAdmin(resource.data.companyId) && hasWorkshopModule(resource.data.companyId);
     }
@@ -520,7 +522,7 @@ service cloud.firestore {
     // may edit or delete one (corrections are made by adding a new one).
     // Purging genuinely bad data is a Firebase Console operation.
     match /serviceEvents/{id} {
-      allow read:   if isSuperadmin() || isCompanyAdmin(resource.data.companyId) || (isSignedIn() && isAssignedToSite(resource.data.siteId));
+      allow read:   if isCompanyAdmin(resource.data.companyId) || (isSignedIn() && isAssignedToSite(resource.data.siteId));
       allow write:  if false;
     }
 
@@ -528,7 +530,7 @@ service cloud.firestore {
     // by the `emailSiteDocuments` Cloud Function via the Admin SDK (which
     // bypasses these rules); no client may write. Admins read it in the app.
     match /emailLog/{id} {
-      allow read:  if isSuperadmin() || isCompanyAdmin(resource.data.companyId);
+      allow read:  if isCompanyAdmin(resource.data.companyId);
       allow write: if false;
     }
 

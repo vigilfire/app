@@ -645,15 +645,18 @@ async function paintDetailTechnicians(companyId){
   const body = document.getElementById('detailTechBody');
   body.innerHTML = `<tr><td colspan="3" class="empty">Loading…</td></tr>`;
   try{
-    const snap = await db.collection('technicians').where('companyId','==',companyId).get();
-    const techs = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    // Via a Cloud Function, not a direct read: a company's staff records
+    // (ID numbers, cell numbers, links to ID documents) are private to that
+    // company, so the portal only ever receives these four columns.
+    const res = await firebase.functions().httpsCallable('listCompanyStaff')({ companyId });
+    const techs = (res.data && res.data.staff) || [];
     if(techs.length === 0){ body.innerHTML = `<tr><td colspan="3" class="empty">No technicians yet.</td></tr>`; return; }
     // Stamped by index.html on each sign-in — "—" just means they haven't
     // signed in since this feature shipped.
     body.innerHTML = techs.map(t=>`<tr>
       <td>${escapeHtml(t.name)}${t.active===false?' <span class="hint">(deactivated)</span>':''}</td>
       <td>${escapeHtml(t.role||'')}</td>
-      <td>${t.lastLoginAt ? fmtDate(t.lastLoginAt) : '—'}</td>
+      <td>${t.lastLoginAtMs ? fmtDate(t.lastLoginAtMs) : '—'}</td>
     </tr>`).join('');
   }catch(e){ body.innerHTML = `<tr><td colspan="3" class="empty">${escapeHtml(e.message)}</td></tr>`; }
 }

@@ -31,7 +31,7 @@ async function as(uid) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
     const fns = getFunctions(app, "us-central1");
     connectFunctionsEmulator(fns, "127.0.0.1", 5001);
-    await signInWithEmailAndPassword(auth, `${uid}@vf.test`, PW);
+    await signInWithEmailAndPassword(auth, `${uid}@vf.test`, PW);   // the superadmin claim is on this token
     clients[uid] = fns;
   }
   // Generous timeout: on a low-RAM PC the emulator can be slow to respond.
@@ -76,12 +76,39 @@ before(async () => {
     await db.doc(`technicians/${uid}`).set({ name: uid, email: `${uid}@vf.test`, active: true, ...p });
     if (p.techNumber) await db.doc(`technicianLookup/${p.techNumber}`).set({ email: `${uid}@vf.test`, companyId: p.companyId });
   }
+  // The Vigil Fire operator: superadmin claim, no technicians doc.
+  await admin.auth().createUser({ uid: "super", email: "super@vf.test", password: PW });
+  await admin.auth().setCustomUserClaims("super", { role: "superadmin" });
+  // Private profile data the superadmin must never receive.
+  await db.doc("technicians/techA").update({
+    idNumber: "8001015009087", cellNumber: "082 555 0100",
+    saqccCardPhotoURL: "https://example.test/card.jpg", lastLoginAt: done,
+  });
   await db.doc("companies/coA").set({ name: "A", status: "active", modules: ALL, addOns: {} });
   await db.doc("companies/coB").set({ name: "B", status: "active", modules: {}, addOns: {} });
   await db.doc("companies/coX").set({ name: "X", status: "canceled", modules: ALL, addOns: {} });
   await db.doc("sites/siteA1").set({ name: "Site A1", companyId: "coA", assignedTo: ["techA"], assignedCompetentPersons: ["compA", "deadA"] });
   await db.doc("sites/siteA2").set({ name: "Site A2", companyId: "coA", assignedTo: ["techA", "tech2A"], assignedCompetentPersons: [] });
   await db.doc("equipment/eqA1").set({ companyId: "coA", siteId: "siteA1", type: "dcp", serial: "S1", condemned: false });
+});
+
+describe("admin portal staff list (listCompanyStaff)", () => {
+  it("gives the superadmin only name, role, active and last sign-in", async () => {
+    const call = await as("super");
+    const { staff } = await call("listCompanyStaff", { companyId: "coA" });
+    const tech = staff.find((s) => s.name === "techA");
+    assert.ok(tech, "techA is listed");
+    assert.deepEqual(Object.keys(tech).sort(), ["active", "lastLoginAtMs", "name", "role"]);
+    assert.equal(tech.role, "technician");
+    assert.equal(typeof tech.lastLoginAtMs, "number");
+    assert.ok(!JSON.stringify(staff).includes("8001015009087"), "no ID number");
+    assert.ok(!JSON.stringify(staff).includes("card.jpg"), "no document links");
+    assert.ok(staff.every((s) => s.name !== "adminB"), "only that company's staff");
+  });
+  it("refuses anyone who isn't the superadmin", async () => {
+    const call = await as("adminA");
+    await rejects(call("listCompanyStaff", { companyId: "coA" }), "permission-denied");
+  });
 });
 
 describe("staff accounts", () => {

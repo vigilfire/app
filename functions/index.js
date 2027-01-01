@@ -360,6 +360,28 @@ exports.grantSuperadmin = onCall(async (request) => {
   return { granted: true };
 });
 
+// The admin portal's staff table for one company: name, role, active and
+// last sign-in only. The superadmin can't read technicians docs directly
+// (firestore.rules) — those hold ID numbers, cell numbers and links to ID
+// and SAQCC card photos, which only the company itself may see — so this
+// hands over just the columns the portal shows and nothing else.
+exports.listCompanyStaff = onCall(async (request) => {
+  await requireSuperadmin(request);
+  const companyId = String((request.data && request.data.companyId) || "").trim();
+  if (!companyId) {
+    throw new HttpsError("invalid-argument", "Missing companyId.");
+  }
+  const snap = await admin.firestore().collection("technicians")
+    .where("companyId", "==", companyId).get();
+  const staff = snap.docs.map((d) => {
+    const t = d.data();
+    const last = t.lastLoginAt && typeof t.lastLoginAt.toMillis === "function" ? t.lastLoginAt.toMillis() : null;
+    return { name: t.name || "", role: t.role || "", active: t.active !== false, lastLoginAtMs: last };
+  });
+  staff.sort((a, b) => a.name.localeCompare(b.name));
+  return { staff };
+});
+
 // Sanitizes a client-supplied modules/addOns object down to exactly the
 // known keys with the right type — used by createCompany so admin.html's
 // quote builder can hand over the package a superadmin just built with a

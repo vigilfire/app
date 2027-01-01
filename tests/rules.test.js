@@ -46,6 +46,8 @@ const FIXTURE = {
   "monthlyChecks/siteA1_2026-12": { companyId: "coA", siteId: "siteA1", month: "2026-12", results: {} },
   "serviceEvents/se1": { companyId: "coA", siteId: "siteA1", equipmentId: "eqA1" },
   "emailLog/el1": { companyId: "coA", siteId: "siteA1" },
+  "companyDocuments/cdA1": { companyId: "coA", title: "SABS Mark Permit", fileURL: "" },
+  "calibrationCertificates/ccA1": { companyId: "coA", instrument: "Master gauge" },
 };
 
 const as = (uid, claims) => env.authenticatedContext(uid, claims).firestore();
@@ -319,6 +321,39 @@ describe("storage: Audit-tab company files", () => {
   });
   it("an employee can view their own employee documents", async () => {
     await assertSucceeds(st("techA").ref("company-files/coA/employees/techA/id.pdf").getMetadata());
+  });
+});
+
+describe("a company's documents are that company's alone", () => {
+  it("another company's admin can't read them", async () => {
+    await assertSucceeds(as("adminA").doc("companyDocuments/cdA1").get());
+    await assertFails(as("adminB").doc("companyDocuments/cdA1").get());
+    await assertFails(as("adminB").doc("calibrationCertificates/ccA1").get());
+    await assertFails(as("adminB").doc("technicians/techA").get());
+    await assertFails(st("adminB").ref("company-files/coA/documents/doc.pdf").getMetadata());
+    await assertFails(st("adminB").ref("company-files/coA/employees/techA/id.pdf").getMetadata());
+  });
+  it("the company's own technicians can't read the company documents", async () => {
+    await assertFails(as("techA").doc("companyDocuments/cdA1").get());
+    await assertFails(as("techA").doc("technicians/tech2A").get());
+  });
+  it("the Vigil Fire superadmin can't read them either", async () => {
+    const sa = () => env.authenticatedContext("super", { role: "superadmin", email: "owner@test" });
+    await assertFails(superadmin().doc("companyDocuments/cdA1").get());
+    await assertFails(superadmin().doc("calibrationCertificates/ccA1").get());
+    await assertFails(superadmin().doc("technicians/techA").get());
+    await assertFails(superadmin().collection("technicians").where("companyId", "==", "coA").get());
+    await assertFails(superadmin().doc("emailLog/el1").get());
+    await assertFails(superadmin().doc("serviceEvents/se1").get());
+    await assertFails(sa().storage().ref("company-files/coA/documents/doc.pdf").getMetadata());
+    await assertFails(sa().storage().ref("company-files/coA/employees/techA/id.pdf").getMetadata());
+    await assertFails(sa().storage().ref("technician-photos/coA/traineeA/profile.jpg").getMetadata());
+    await assertFails(sa().storage().ref("equipment-photos/coA/eqA1.jpg").getMetadata());
+  });
+  it("but the superadmin still sees what the admin portal shows", async () => {
+    await assertSucceeds(superadmin().collection("sites").where("companyId", "==", "coA").get());
+    // The portal counts these (count() needs the same read permission as get()).
+    await assertSucceeds(superadmin().collection("equipment").where("siteId", "==", "siteA1").where("condemned", "==", false).get());
   });
 });
 

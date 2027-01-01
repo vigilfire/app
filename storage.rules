@@ -29,12 +29,13 @@ service firebase.storage {
     // upload time for a brand-new item, so there'd be nothing to check
     // against). Mirrors the isCompanyAdmin()/myCompanyId() pattern in
     // firestore.rules — a signed-in user may only reach their own company's
-    // photos, and the internal /admin superadmin claim reaches all of them.
+    // photos.
+    //
+    // No file in this bucket is readable by the Vigil Fire superadmin: every
+    // company's files (photos, ID documents, company documents, logbook pages)
+    // are that company's alone. The admin portal never needs them.
     match /equipment-photos/{companyId}/{fileName} {
-      allow read: if request.auth != null && (
-        request.auth.token.role == 'superadmin' ||
-        isActiveCompanyMember(companyId)
-      );
+      allow read: if isActiveCompanyMember(companyId);
       // The app uploads ~100–300 KB JPEGs (resized to 900px before upload);
       // 5 MB leaves headroom while stopping the bucket being used as general
       // file storage.
@@ -46,13 +47,11 @@ service firebase.storage {
     // Self-service profile photo + SAQCC card / training certificate /
     // appointment letter photo (fraud-tracking profile completion — see
     // completeMyProfile in functions/index.js). Only the technician/trainee
-    // themselves may write their own files. Read is limited to that person,
-    // their own company's admins (who check the documents) and the
-    // superadmin — colleagues have no reason to see each other's ID-type
-    // documents.
+    // themselves may write their own files. Read is limited to that person
+    // and their own company's admins (who check the documents) — colleagues
+    // have no reason to see each other's ID-type documents.
     match /technician-photos/{companyId}/{uid}/{fileName} {
       allow read: if request.auth != null && (
-        request.auth.token.role == 'superadmin' ||
         request.auth.uid == uid ||
         isActiveCompanyAdmin(companyId)
       );
@@ -79,10 +78,7 @@ service firebase.storage {
     // vehicles/<id>/, employees/<uid>/, branches/<id>/ and calibration/<id>/
     // under the company folder.
     match /company-files/{companyId}/{path=**} {
-      allow read: if request.auth != null && (
-        request.auth.token.role == 'superadmin' ||
-        isActiveCompanyAdmin(companyId)
-      );
+      allow read: if isActiveCompanyAdmin(companyId);
       allow write: if request.auth != null &&
         isActiveCompanyAdmin(companyId) && companyWritable(companyId) &&
         firestore.get(/databases/(default)/documents/companies/$(companyId)).data.get('modules', {}).get('auditingModule', false) == true &&
@@ -98,14 +94,12 @@ service firebase.storage {
     // evidence for one entry: logbook-evidence/{companyId}/{entryId}/{file}.
     // Only the trainee who owns the entry may add or remove photos, and only
     // while it is still a draft — once the technician signs, its evidence is
-    // fixed. The witnessing technician, the company's admins and the
-    // superadmin may view them.
+    // fixed. The witnessing technician and the company's admins may view them.
     function logbookEntry(entryId) {
       return firestore.get(/databases/(default)/documents/logbookEntries/$(entryId)).data;
     }
     match /logbook-evidence/{companyId}/{entryId}/{fileName} {
       allow read: if request.auth != null && (
-        request.auth.token.role == 'superadmin' ||
         isActiveCompanyAdmin(companyId) ||
         (logbookEntry(entryId).companyId == companyId &&
           (logbookEntry(entryId).traineeId == request.auth.uid || logbookEntry(entryId).technicianId == request.auth.uid))
