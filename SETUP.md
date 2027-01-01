@@ -165,7 +165,7 @@ pattern is used) is the source of truth, and the marketing site's #pricing
 section publishes the same figures — change all three together. All prices
 exclude VAT.
 
-**Vigil Core — R3,499/mo, included with every company:**
+**Vigil Core — R2,499/mo, included with every company:**
 1 admin login, 3 technician logins, unlimited sites, maintenance forms, the
 printable site register, and the client reports: Certificate of
 Maintenance, Pressure Test Report, Recharge Report, Condemned Unit report
@@ -267,7 +267,7 @@ re-run; it only touches companies still missing `modules`.
   (`openCertificate`/`openPressureTestReport`/`openRechargeReport`/
   `openCondemnedReport`/`openEmailSite`, and `emailSiteDocuments`
   server-side) were a separate Client Module; that was folded into Vigil
-  Core (now R3,499/month), so they're ungated. A leftover
+  Core (still R2,499/month), so they're ungated. A leftover
   `modules.clientModule` flag on older company docs is simply ignored. The
   Trainee/Workshop Modules
   gate their nav tabs and a `TRAINEE_VIEWS`/`WORKSHOP_VIEWS` navigation

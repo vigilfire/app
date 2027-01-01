@@ -18,7 +18,7 @@
  * figures (excl. VAT) on the marketing site's #pricing section
  * (vigilfire.github.io) — change all three together.
  */
-const CORE_PRICE = 3499;
+const CORE_PRICE = 2499;
 const CORE_INCLUDED_ADMINS = 1;
 const CORE_INCLUDED_TECHNICIANS = 3;
 

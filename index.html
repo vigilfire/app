@@ -633,6 +633,7 @@
     <!-- ===== SITES (shared: admin sees all + manage, tech sees assigned only) ===== -->
     <section id="view-sites" class="view active">
       <div class="section-title"><h2 id="sitesTitle">Sites</h2></div>
+      <div class="pillrow" id="siteTabs" role="tablist" aria-label="Filter sites" style="margin-bottom:12px;"></div>
       <div id="sitesList"></div>
       <button class="btn" id="addSiteBtn" style="display:none;" onclick="openSiteForm(null)">+ Add site</button>
     </section>
@@ -2395,8 +2396,56 @@ function detachAllListeners(){
 let sitesCache = [];
 let techsCache = [];
 
+/* ---------- Site tabs: On-going / Complete / Coming up ----------
+   On-going  — not yet marked complete (work in progress).
+   Complete  — marked complete, and nothing due this month or next.
+   Coming up — marked complete, but a unit's maintenance, pressure test, CO₂
+               weight check or hose replacement is due this month or next (or
+               is already overdue): the next visit is coming up. Same
+               one-month look-ahead as the Due list. */
+let siteTab = 'ongoing';
+let siteDueMonth = {};       // siteId -> earliest due month (YYYY-MM) across its units in service
+let siteDueKey = '';         // which site ids siteDueMonth was built for
+let siteDueLoading = false;
+async function refreshSiteDue(force){
+  const ids = sitesCache.map(s=>s.id).sort();
+  const key = currentCompanyId + '|' + ids.join(',');
+  if(siteDueLoading || (!force && key === siteDueKey)) return;
+  siteDueLoading = true;
+  try{
+    const batches = [];
+    for(let i=0; i<ids.length; i+=10){
+      batches.push(db.collection('equipment').where('siteId','in', ids.slice(i, i+10)).where('companyId','==',currentCompanyId).get());
+    }
+    const map = {};
+    (await Promise.all(batches)).forEach(snap => snap.forEach(d=>{
+      const e = d.data();
+      if(e.condemned) return;
+      [e.nextServiceDue, e.pressureTestDue, e.weightCheckDue, e.hoseReplacedDue].forEach(v=>{
+        const m = ym(v);
+        if(m && (!map[e.siteId] || m < map[e.siteId])) map[e.siteId] = m;
+      });
+    }));
+    siteDueMonth = map;
+    siteDueKey = key;
+  }catch(e){
+    // Without due dates every completed site simply shows under Complete.
+    console.warn('Could not load due dates for the site tabs', e);
+  }finally{
+    siteDueLoading = false;
+  }
+  paintSites();
+}
+function siteBucket(s){
+  if(!s.completed) return 'ongoing';
+  const due = siteDueMonth[s.id];
+  return (due && due <= addMonths(thisMonth(), 1)) ? 'upcoming' : 'complete';
+}
+function setSiteTab(k){ siteTab = k; paintSites(); }
+
 function renderSites(){
   if(unsubSites) unsubSites();
+  siteDueKey = '';   // re-read due dates each time the Sites tab is opened
   const isAdmin = currentRole === 'admin';
   // companyId has to be an explicit filter here, not just checked by the rule
   // — a list query can only be validated against a rule that depends on
@@ -2414,17 +2463,37 @@ function renderSites(){
 
 function paintSites(){
   const wrap = document.getElementById('sitesList');
+  const tabsEl = document.getElementById('siteTabs');
   if(sitesCache.length===0){
+    tabsEl.innerHTML = '';
     wrap.innerHTML = `<div class="empty"><div class="big">${ICON.building}</div>${currentRole==='admin' ? 'No sites yet. Add your first site.' : 'No sites assigned to you yet. Check with your administrator.'}</div>`;
     return;
   }
-  wrap.innerHTML = sitesCache.map(s=>{
+  refreshSiteDue(false);   // no-op unless the set of sites changed
+  const counts = { ongoing:0, complete:0, upcoming:0 };
+  sitesCache.forEach(s=>counts[siteBucket(s)]++);
+  const TABS = [['ongoing','On-going'], ['complete','Complete'], ['upcoming','Coming up']];
+  tabsEl.innerHTML = TABS.map(([k,label])=>
+    `<button type="button" role="tab" aria-selected="${siteTab===k}" class="chip ${siteTab===k?'active':''}" onclick="setSiteTab('${k}')">${label} ${counts[k]}</button>`).join('');
+  const shown = sitesCache.filter(s=>siteBucket(s)===siteTab);
+  if(shown.length===0){
+    const msg = siteTab==='ongoing' ? 'No sites in progress — every site is marked complete.'
+      : siteTab==='complete' ? 'No completed sites here yet. A site moves here once it\'s marked complete.'
+      : 'Nothing coming up — no completed site has maintenance due this month or next.';
+    wrap.innerHTML = `<div class="empty"><div class="big">${ICON.building}</div>${msg}</div>`;
+    return;
+  }
+  const cm = thisMonth();
+  wrap.innerHTML = shown.map(s=>{
     const editBtn = currentRole==='admin' ? `<button type="button" class="site-edit-btn" onclick="event.stopPropagation(); openSiteForm('${s.id}')" aria-label="Edit ${escapeHtml(s.name)}">${ICON.pencil}Edit</button>` : '';
     const cat = siteCategoryLabel(s.category);
     const badges = [
       cat ? `<span class="pill">${cat}</span>` : '',
       s.completed ? `<span class="pill pass">✓ Complete</span>` : '',
-      s.lastCompletedDate ? `<span class="pill">Last done ${escapeHtml(s.lastCompletedDate)}</span>` : ''
+      s.lastCompletedDate ? `<span class="pill">Last done ${escapeHtml(s.lastCompletedDate)}</span>` : '',
+      siteBucket(s)==='upcoming'
+        ? (siteDueMonth[s.id] < cm ? `<span class="pill fail">Overdue since ${escapeHtml(siteDueMonth[s.id])}</span>` : `<span class="pill due">Due ${escapeHtml(siteDueMonth[s.id])}</span>`)
+        : ''
     ].join(' ');
     return `<div class="card site-card" onclick="openSite('${s.id}')">
       <div>
