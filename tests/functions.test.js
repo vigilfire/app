@@ -111,6 +111,62 @@ describe("admin portal staff list (listCompanyStaff)", () => {
   });
 });
 
+describe("background change log (changeLog / exportChangeLog)", () => {
+  const findLog = (docId, field) => waitFor(async () => {
+    const s = await db.collection("changeLog").where("docId", "==", docId).get();
+    return s.docs.map((d) => d.data()).find((e) => e.changes && e.changes[field]);
+  }, `a change-log entry for ${docId}.${field}`);
+
+  it("records an app user's change with who, when and which device", async () => {
+    const { getFirestore, connectFirestoreEmulator, doc, updateDoc, serverTimestamp } = require("firebase/firestore");
+    const { getApp } = require("firebase/app");
+    await as("adminA");   // signs adminA in on that client app
+    const fs = getFirestore(getApp("adminA"));
+    try { connectFirestoreEmulator(fs, "127.0.0.1", 8080); } catch (e) { /* already connected */ }
+    await updateDoc(doc(fs, "sites/siteA2"), {
+      notes: "Gate code 4455", lastWrite: { deviceId: "dev-test-1", uid: "adminA", at: serverTimestamp() },
+    });
+    const e = await findLog("siteA2", "notes");
+    assert.equal(e.companyId, "coA");
+    assert.equal(e.collection, "sites");
+    assert.equal(e.action, "update");
+    assert.equal(e.changes.notes.to, "Gate code 4455");
+    assert.ok(!("lastWrite" in e.changes), "the stamp itself isn't listed as a change");
+    assert.equal(typeof e.atMs, "number");
+    assert.equal(e.source, "app");
+    assert.equal(e.actorId, "adminA");
+    assert.equal(e.actorName, "adminA");
+    assert.equal(e.actorRole, "admin");
+    assert.equal(e.deviceId, "dev-test-1");
+    // The emulator doesn't pass the signed-in user to triggers (authType
+    // "unknown", no authId), so there actorVerified is false; production sets it.
+    assert.equal(typeof e.actorVerified, "boolean");
+  });
+
+  it("never copies an ID number or a document link into the log", async () => {
+    await db.doc("technicians/tech2A").update({ idNumber: "9001015009088", idPhotoURL: "https://example.test/id.jpg" });
+    const e = await findLog("tech2A", "idNumber");
+    assert.deepEqual(e.changes.idNumber, { from: null, to: "[private]" });
+    assert.deepEqual(e.changes.idPhotoURL, { from: null, to: "[private]" });
+    assert.ok(!JSON.stringify(e).includes("9001015009088"));
+    assert.ok(!JSON.stringify(e).includes("id.jpg"));
+    assert.equal(e.source, "server");
+  });
+
+  it("exportChangeLog gives the superadmin one company's entries, and no one else", async () => {
+    await findLog("siteA2", "notes");
+    const call = await as("super");
+    const { rows, truncated } = await call("exportChangeLog", { companyId: "coA", fromMs: 0, toMs: Date.now() + 864e5 });
+    assert.equal(truncated, false);
+    const row = rows.find((r) => r.docId === "siteA2" && r.changes.notes);
+    assert.ok(row, "the site change is in the export");
+    assert.match(row.at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d SAST$/);
+    assert.ok(rows.every((r) => r.docId !== "coB" && r.docId !== "adminB"), "only coA's entries");
+    const admin_ = await as("adminA");
+    await rejects(admin_("exportChangeLog", { companyId: "coA" }), "permission-denied");
+  });
+});
+
 describe("staff accounts", () => {
   it("createTechnician refuses a number with a slash, with a clear message (fix)", async () => {
     const call = await as("adminA");

@@ -1,5 +1,5 @@
-/* Vigil Fire — service worker.
-   © 2026 Sapphorion (vigilfire1@gmail.com). All rights reserved.
+/* Vigil Fire â€” service worker.
+   Â© 2026 Sapphorion (vigilfire1@gmail.com). All rights reserved.
    This source is proprietary. Unauthorized copying, distribution, or use of
    this file, in whole or in part, is prohibited without express permission.
    Build/provenance stamp: SAPPH-VF-1bcbdcf759acb7e78bbb
@@ -15,17 +15,17 @@
    - Navigations: network first, fall back to the cached index.html.
    - Other shell assets (same-origin + the pinned Firebase SDK scripts):
      stale-while-revalidate.
-   - Everything else — Firestore, Storage, Auth traffic — is left untouched so
+   - Everything else â€” Firestore, Storage, Auth traffic â€” is left untouched so
      the Firebase SDK talks to its backends directly.
 
    Bump CACHE (e.g. -v2) whenever index.html or sw.js changes so clients pick
    up the new version. */
 
-const CACHE = 'vigil-fire-v53';
+const CACHE = 'vigil-fire-v54';
 
 const LOCAL_SHELL = [
   './index.html',
-  './demo.js',        // sales demo (index.html?demo) — cached so it works offline too
+  './demo.js',        // sales demo (index.html?demo) â€” cached so it works offline too
   './demo-data.js',
   './manifest.json',
   './icon-192.png',
@@ -63,7 +63,7 @@ self.addEventListener('fetch', (event) => {
 
   // App navigations: try the network, fall back to the cached shell offline.
   // admin.html (the internal, superadmin-only tool) and privacy.html are
-  // excluded on purpose — they live in the same directory but have no
+  // excluded on purpose â€” they live in the same directory but have no
   // offline story of their own, so a failed load there should show the
   // browser's normal offline error, not silently serve the customer-facing
   // app instead.
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (event) => {
   const isShellAsset =
     url.origin === self.location.origin ||
     url.href.startsWith('https://www.gstatic.com/firebasejs/');
-  if (!isShellAsset) return; // Firestore / Storage / Auth — go straight to Firebase
+  if (!isShellAsset) return; // Firestore / Storage / Auth â€” go straight to Firebase
 
   event.respondWith((async () => {
     const cached = await caches.match(req);

@@ -192,7 +192,7 @@ service cloud.firestore {
         // onAuthStateChanged in index.html) — the only field a technician
         // may ever write on their own doc.
         isSignedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'lastWrite'])
       );
     }
 
@@ -282,7 +282,7 @@ service cloud.firestore {
                'trainingType', 'siteClient', 'workPerformed',
                'task', 'equipment', 'procedure', 'standardRef', 'findings', 'learned',
                'paperPages', 'evidence',
-               'technicianId', 'technicianName', 'technicianSaqcc', 'updatedAt'])
+               'technicianId', 'technicianName', 'technicianSaqcc', 'updatedAt', 'lastWrite'])
           && request.resource.data.get('paperPages', []).size() <= 3
           && request.resource.data.get('evidence', []).size() <= 8
           && get(/databases/$(database)/documents/technicians/$(request.resource.data.technicianId)).data.role == 'technician'
@@ -336,7 +336,7 @@ service cloud.firestore {
           && request.resource.data.companyId == resource.data.companyId
           && request.resource.data.assignedTo == resource.data.assignedTo
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name','address','notes','email','contactPerson','contactPhone','category','completed','completedAt','lastCompletedDate','lastCompletedBy'])
+               .hasOnly(['name','address','notes','email','contactPerson','contactPhone','category','completed','completedAt','lastCompletedDate','lastCompletedBy','lastWrite'])
         )
       );
     }
@@ -532,6 +532,20 @@ service cloud.firestore {
     match /emailLog/{id} {
       allow read:  if isCompanyAdmin(resource.data.companyId);
       allow write: if false;
+    }
+
+    // The change log — every create/change/delete, with who, which device
+    // and when — written only by the changeLog trigger (Admin SDK). Kept by
+    // Vigil Fire as the record to hand over if it's ever requested: no
+    // client may read or write it, the companies and the superadmin alike.
+    // The superadmin downloads a company's log through the exportChangeLog
+    // Cloud Function.
+    //
+    // Every save from the app also carries a `lastWrite` stamp
+    // ({ deviceId, uid, at }) that the trigger reads the device from; the
+    // rules above that allow only certain fields to change list it too.
+    match /changeLog/{id} {
+      allow read, write: if false;
     }
 
     // An "equipment" doc is the physical asset (type, serial, location) plus a

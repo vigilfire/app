@@ -1629,3 +1629,167 @@ ACTIVITY_COLLECTIONS.forEach((collectionId) => {
     }
   );
 });
+
+/* ---------- Change log (kept by Vigil Fire, not by the companies) ----------
+   Every create, change and delete in every collection is appended to
+   `changeLog`: which record, what changed (before -> after), who made the
+   change, from which device, and when (server time). Nobody can read or
+   write changeLog from a client (firestore.rules) — not the companies and
+   not the superadmin. The superadmin downloads one company's log with
+   exportChangeLog, to hand over when it's ever requested.
+
+   Who: the signed-in user from the write's auth context (a client can't fake
+   it). Device: the `lastWrite` stamp index.html adds to every save (the
+   device id the app keeps in that browser) — only trusted when this very
+   write set it, so a later server-function write never inherits an older
+   client's device. Server-function writes (sign-offs, monthly checks, staff
+   accounts…) are logged as "server", with the device id those functions
+   already record on the document.
+
+   Kept out on purpose: ID numbers, cell numbers, and any link to a stored
+   file or embedded image (download links open the file for whoever holds
+   them). The log notes that such a field changed, never its value — so the
+   log itself never becomes a copy of a company's private documents. */
+const CHANGELOG_SKIP = new Set([
+  "changeLog",        // this log itself
+  "staffDirectory",   // a mirror of technicians, already logged there
+  "serviceEvents",    // already an immutable, server-written history
+  "emailLog",         // already a server-written record of every send
+  "technicianLookup", // derived from technicians by the staff functions
+]);
+// Fields whose change alone isn't worth an entry (bookkeeping, not data).
+const CHANGELOG_NOISE = new Set(["lastWrite", "lastActivityAt", "updatedAt", "usage"]);
+const CHANGELOG_PRIVATE = new Set(["idNumber", "cellNumber", "logo", "signature"]);
+const CHANGELOG_KEEP_YEARS = 6;   // SANS 1475 asks for 5; one spare year
+
+function changeLogValue(v, depth = 0) {
+  if (v === undefined) return null;
+  if (v === null || typeof v === "number" || typeof v === "boolean") return v;
+  if (typeof v === "string") {
+    if (/^data:/.test(v) || /firebasestorage\.googleapis\.com|[?&]token=/.test(v)) return "[file]";
+    return v.length > 500 ? v.slice(0, 500) + "…" : v;
+  }
+  if (typeof v.toDate === "function") { try { return v.toDate().toISOString(); } catch (e) { return String(v); } }
+  if (v && typeof v.path === "string" && typeof v.id === "string") return v.path;   // DocumentReference
+  if (depth > 4) return "[…]";
+  if (Array.isArray(v)) return v.slice(0, 50).map((x) => changeLogValue(x, depth + 1));
+  if (typeof v === "object") {
+    const out = {};
+    Object.keys(v).slice(0, 80).forEach((k) => {
+      out[k] = CHANGELOG_PRIVATE.has(k) || /url$/i.test(k) ? "[private]" : changeLogValue(v[k], depth + 1);
+    });
+    return out;
+  }
+  return String(v);
+}
+function changeLogField(k, v) {
+  if (v === undefined) return null;
+  return CHANGELOG_PRIVATE.has(k) || /url$/i.test(k) ? "[private]" : changeLogValue(v);
+}
+function changeLogDiff(before, after) {
+  const changes = {};
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  keys.forEach((k) => {
+    if (CHANGELOG_NOISE.has(k)) return;
+    const b = before ? before[k] : undefined, a = after ? after[k] : undefined;
+    if (JSON.stringify(changeLogValue(b)) === JSON.stringify(changeLogValue(a)) &&
+        !(CHANGELOG_PRIVATE.has(k) && JSON.stringify(b) !== JSON.stringify(a))) return;
+    const from = changeLogField(k, b), to = changeLogField(k, a);
+    // A private field that changed still shows as changed.
+    changes[k] = (from === "[private]" || to === "[private]") ? { from: b === undefined ? null : "[private]", to: a === undefined ? null : "[private]" } : { from, to };
+  });
+  return changes;
+}
+
+async function writeChangeLog(event, path, collection) {
+  if (CHANGELOG_SKIP.has(collection)) return;
+  const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  if (!before && !after) return;
+  const action = !before ? "create" : (!after ? "delete" : "update");
+  const changes = changeLogDiff(before, after);
+  if (action === "update" && Object.keys(changes).length === 0) return;   // bookkeeping-only write
+
+  const docId = path.split("/").pop();
+  const src = after || before;
+  const companyId = src.companyId ||
+    (["companies", "companyAddons", "settings"].includes(collection) ? docId : null);
+
+  // Server functions (Admin SDK) write as a service account and never set
+  // lastWrite; the app sets lastWrite on every save. The device stamp counts
+  // only if this very write set it.
+  const serverAuth = ["service_account", "system"].includes(event.authType);
+  const stampNow = !!(after && after.lastWrite && (!before || JSON.stringify(changeLogValue(before.lastWrite)) !== JSON.stringify(changeLogValue(after.lastWrite))));
+  const fromApp = !serverAuth && (stampNow || (!after && !!event.authId));
+  // Who: the signed-in user Firestore reports for the write (can't be faked);
+  // if it reports none, the uid the app put in the stamp (actorVerified false).
+  const actorId = fromApp ? (event.authId || (stampNow && after.lastWrite.uid) || null) : null;
+  const actorVerified = !!(fromApp && event.authId);
+  let deviceId = fromApp && stampNow ? (after.lastWrite.deviceId || null) : null;
+  if (!deviceId && !fromApp && after) {
+    deviceId = after.signedDeviceId || after.savedDeviceId || after.createdDeviceId || after.trustedDeviceId || null;
+  }
+
+  const db = admin.firestore();
+  let actorName = "", actorRole = "";
+  if (actorId) {
+    try {
+      const t = await db.collection("technicians").doc(actorId).get();
+      if (t.exists) { actorName = t.data().name || ""; actorRole = t.data().role || ""; }
+      else if (actorVerified) actorRole = "superadmin";   // the only signed-in user with no staff record
+    } catch (e) { /* the uid is the record; the name is a convenience */ }
+  }
+  const FieldValue = fsMod().FieldValue, Timestamp = fsMod().Timestamp;
+  await db.collection("changeLog").add({
+    companyId: companyId || null,
+    collection,
+    docId,
+    path,
+    action,
+    changes,
+    actorId,
+    actorName,
+    actorRole,
+    actorVerified,
+    source: fromApp ? "app" : "server",
+    authType: event.authType || null,
+    deviceId: deviceId || null,
+    at: FieldValue.serverTimestamp(),
+    atMs: Date.now(),
+    // For a Firestore TTL policy on `expireAt`, if one is ever switched on.
+    expireAt: Timestamp.fromMillis(Date.now() + CHANGELOG_KEEP_YEARS * 365.25 * 864e5),
+  });
+}
+exports.changeLog = onDocumentWrittenWithAuthContext("{collection}/{docId}", (event) =>
+  writeChangeLog(event, `${event.params.collection}/${event.params.docId}`, event.params.collection));
+exports.changeLogSub = onDocumentWrittenWithAuthContext("{collection}/{docId}/{sub}/{subId}", (event) =>
+  writeChangeLog(event, `${event.params.collection}/${event.params.docId}/${event.params.sub}/${event.params.subId}`, `${event.params.collection}/${event.params.sub}`));
+
+// The superadmin's download of one company's change log, for a date range.
+exports.exportChangeLog = onCall(async (request) => {
+  await requireSuperadmin(request);
+  const d = request.data || {};
+  const companyId = String(d.companyId || "").trim();
+  if (!companyId) throw new HttpsError("invalid-argument", "Missing companyId.");
+  const fromMs = Number(d.fromMs) || 0;
+  const toMs = Number(d.toMs) || Date.now() + 864e5;
+  if (toMs < fromMs) throw new HttpsError("invalid-argument", "The end date is before the start date.");
+  const LIMIT = 5000; // keeps the reply well under the callable size limit
+  const snap = await admin.firestore().collection("changeLog")
+    .where("companyId", "==", companyId)
+    .where("atMs", ">=", fromMs)
+    .where("atMs", "<", toMs)
+    .orderBy("atMs", "asc")
+    .limit(LIMIT + 1)
+    .get();
+  const rows = snap.docs.slice(0, LIMIT).map((doc) => {
+    const e = doc.data();
+    return {
+      // South African time (UTC+2, no daylight saving).
+      at: new Date(e.atMs + 2 * 3600e3).toISOString().replace("T", " ").slice(0, 19) + " SAST", action: e.action, collection: e.collection, docId: e.docId,
+      actorName: e.actorName || "", actorRole: e.actorRole || "", actorId: e.actorId || "", actorVerified: !!e.actorVerified,
+      source: e.source || "", deviceId: e.deviceId || "", changes: e.changes || {},
+    };
+  });
+  return { rows, truncated: snap.size > LIMIT };
+});

@@ -663,6 +663,9 @@
           <option value="installation">Installation only</option>
         </select>
         <div class="hint">Shown to the technician on the site as a reminder of what this visit covers, and printed on the register and certificate. It does not change any dates the app calculates.</div>
+        <label>Next visit booked for (optional)</label>
+        <input id="siteBookedDateInput" type="date">
+        <div class="hint">A visit booked in advance. Until that day the site is listed under "Coming up" on the Sites screen.</div>
         <label>Site category</label>
         <select id="siteCategoryInput">
           <option value="">None</option>
@@ -1791,6 +1794,32 @@ function getOrCreateDeviceId(){
   return id;
 }
 
+/* ---------- Change stamp ----------
+   Every save from this app carries lastWrite {deviceId, uid, at}. The
+   `changeLog` Cloud Function reads it and keeps a background record of who
+   changed what, when and from which device. Only Vigil Fire can read that
+   record (it is closed to every app user in firestore.rules). */
+(function installChangeStamp(){
+  const stamp = () => ({ deviceId: getOrCreateDeviceId(), uid: (auth.currentUser && auth.currentUser.uid) || null, at: firebase.firestore.FieldValue.serverTimestamp() });
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const withStamp = data => isObj(data) ? Object.assign({}, data, { lastWrite: stamp() }) : data;
+  const setOpts = opts => (opts && Array.isArray(opts.mergeFields) && !opts.mergeFields.includes('lastWrite')) ? Object.assign({}, opts, { mergeFields: opts.mergeFields.concat('lastWrite') }) : opts;
+  const updArgs = args => isObj(args[0]) && args.length === 1 ? [withStamp(args[0])] : (args.length >= 2 && args.length % 2 === 0 ? args.concat(['lastWrite', stamp()]) : args);
+  try{
+    const docProto = Object.getPrototypeOf(db.collection('_').doc('_'));
+    const colProto = Object.getPrototypeOf(db.collection('_'));
+    const batchProto = Object.getPrototypeOf(db.batch());
+    if(docProto.__vfStamped) return;
+    const dSet = docProto.set, dUpd = docProto.update, cAdd = colProto.add, bSet = batchProto.set, bUpd = batchProto.update;
+    docProto.set = function(data, opts){ return opts === undefined ? dSet.call(this, withStamp(data)) : dSet.call(this, withStamp(data), setOpts(opts)); };
+    docProto.update = function(...args){ return dUpd.apply(this, updArgs(args)); };
+    colProto.add = function(data){ return cAdd.call(this, withStamp(data)); };
+    batchProto.set = function(ref, data, opts){ return opts === undefined ? bSet.call(this, ref, withStamp(data)) : bSet.call(this, ref, withStamp(data), setOpts(opts)); };
+    batchProto.update = function(ref, ...args){ return bUpd.apply(this, [ref].concat(updArgs(args))); };
+    docProto.__vfStamped = true;
+  }catch(e){ console.warn('Change stamp not installed', e); }
+})();
+
 // Shared by every "pick a photo, resize it, get a JPEG data URL" flow.
 function resizeImageToDataUrl(file, maxW, quality, callback){
   if(!file) return;
@@ -2397,14 +2426,16 @@ let sitesCache = [];
 let techsCache = [];
 
 /* ---------- Site tabs: On-going / Complete / Coming up ----------
-   On-going  — not yet marked complete (work in progress).
-   Complete  — marked complete, and nothing due this month or next.
-   Coming up — marked complete, but a unit's maintenance, pressure test, CO₂
-               weight check or hose replacement is due this month or next (or
-               is already overdue): the next visit is coming up. Same
-               one-month look-ahead as the Due list. */
+   On-going  — not yet marked complete (work in progress). A site booked for a
+               later date waits under Coming up until that day.
+   Complete  — every site marked complete.
+   Coming up — the planning list: a visit booked in advance (site.bookedDate,
+               set on the site form), or a completed site whose next annual
+               service (the earliest nextServiceDue of its units in service)
+               falls within the next 12 months. Sorted soonest first. A
+               completed site can show under both Complete and Coming up. */
 let siteTab = 'ongoing';
-let siteDueMonth = {};       // siteId -> earliest due month (YYYY-MM) across its units in service
+let siteDueMonth = {};       // siteId -> earliest next-service month (YYYY-MM) across its units in service
 let siteDueKey = '';         // which site ids siteDueMonth was built for
 let siteDueLoading = false;
 async function refreshSiteDue(force){
@@ -2421,25 +2452,34 @@ async function refreshSiteDue(force){
     (await Promise.all(batches)).forEach(snap => snap.forEach(d=>{
       const e = d.data();
       if(e.condemned) return;
-      [e.nextServiceDue, e.pressureTestDue, e.weightCheckDue, e.hoseReplacedDue].forEach(v=>{
-        const m = ym(v);
-        if(m && (!map[e.siteId] || m < map[e.siteId])) map[e.siteId] = m;
-      });
+      const m = ym(e.nextServiceDue);
+      if(m && (!map[e.siteId] || m < map[e.siteId])) map[e.siteId] = m;
     }));
     siteDueMonth = map;
     siteDueKey = key;
   }catch(e){
-    // Without due dates every completed site simply shows under Complete.
+    // Without due dates, Coming up just shows the booked visits.
     console.warn('Could not load due dates for the site tabs', e);
   }finally{
     siteDueLoading = false;
   }
   paintSites();
 }
-function siteBucket(s){
-  if(!s.completed) return 'ongoing';
+const siteIsBookedAhead = s => !!(s.bookedDate && s.bookedDate > toLocalISO(new Date()));
+// What puts a site on the Coming up list, or null: { date, label } — the
+// booked visit if there is one, otherwise the next annual service due.
+function siteUpcoming(s){
+  if(siteIsBookedAhead(s)) return { date: s.bookedDate, label: 'Booked ' + s.bookedDate, overdue:false };
   const due = siteDueMonth[s.id];
-  return (due && due <= addMonths(thisMonth(), 1)) ? 'upcoming' : 'complete';
+  if(s.completed && due && due <= addMonths(thisMonth(), 12)){
+    return { date: due, label: (due < thisMonth() ? 'Annual service overdue since ' : 'Annual service due ') + due, overdue: due < thisMonth() };
+  }
+  return null;
+}
+function siteInTab(s, tab){
+  if(tab === 'ongoing') return !s.completed && !siteIsBookedAhead(s);
+  if(tab === 'complete') return !!s.completed;
+  return !!siteUpcoming(s);
 }
 function setSiteTab(k){ siteTab = k; paintSites(); }
 
@@ -2470,30 +2510,29 @@ function paintSites(){
     return;
   }
   refreshSiteDue(false);   // no-op unless the set of sites changed
-  const counts = { ongoing:0, complete:0, upcoming:0 };
-  sitesCache.forEach(s=>counts[siteBucket(s)]++);
   const TABS = [['ongoing','On-going'], ['complete','Complete'], ['upcoming','Coming up']];
   tabsEl.innerHTML = TABS.map(([k,label])=>
-    `<button type="button" role="tab" aria-selected="${siteTab===k}" class="chip ${siteTab===k?'active':''}" onclick="setSiteTab('${k}')">${label} ${counts[k]}</button>`).join('');
-  const shown = sitesCache.filter(s=>siteBucket(s)===siteTab);
+    `<button type="button" role="tab" aria-selected="${siteTab===k}" class="chip ${siteTab===k?'active':''}" onclick="setSiteTab('${k}')">${label} ${sitesCache.filter(s=>siteInTab(s,k)).length}</button>`).join('');
+  let shown = sitesCache.filter(s=>siteInTab(s, siteTab));
+  if(siteTab==='upcoming') shown = shown.slice().sort((a,b)=>siteUpcoming(a).date.localeCompare(siteUpcoming(b).date));
   if(shown.length===0){
-    const msg = siteTab==='ongoing' ? 'No sites in progress — every site is marked complete.'
-      : siteTab==='complete' ? 'No completed sites here yet. A site moves here once it\'s marked complete.'
-      : 'Nothing coming up — no completed site has maintenance due this month or next.';
+    const msg = siteTab==='ongoing' ? 'No sites in progress.'
+      : siteTab==='complete' ? 'No completed sites yet. A site moves here once it\'s marked complete.'
+      : 'Nothing coming up — no visits booked, and no annual services due in the next 12 months.';
     wrap.innerHTML = `<div class="empty"><div class="big">${ICON.building}</div>${msg}</div>`;
     return;
   }
-  const cm = thisMonth();
   wrap.innerHTML = shown.map(s=>{
+    const up = siteTab==='upcoming' ? siteUpcoming(s) : null;
     const editBtn = currentRole==='admin' ? `<button type="button" class="site-edit-btn" onclick="event.stopPropagation(); openSiteForm('${s.id}')" aria-label="Edit ${escapeHtml(s.name)}">${ICON.pencil}Edit</button>` : '';
     const cat = siteCategoryLabel(s.category);
     const badges = [
       cat ? `<span class="pill">${cat}</span>` : '',
       s.completed ? `<span class="pill pass">✓ Complete</span>` : '',
       s.lastCompletedDate ? `<span class="pill">Last done ${escapeHtml(s.lastCompletedDate)}</span>` : '',
-      siteBucket(s)==='upcoming'
-        ? (siteDueMonth[s.id] < cm ? `<span class="pill fail">Overdue since ${escapeHtml(siteDueMonth[s.id])}</span>` : `<span class="pill due">Due ${escapeHtml(siteDueMonth[s.id])}</span>`)
-        : ''
+      up ? `<span class="pill ${up.overdue?'fail':'due'}">${escapeHtml(up.label)}</span>` : '',
+      // A booked visit is worth seeing on every tab, not just Coming up.
+      (!up && siteIsBookedAhead(s)) ? `<span class="pill due">Booked ${escapeHtml(s.bookedDate)}</span>` : ''
     ].join(' ');
     return `<div class="card site-card" onclick="openSite('${s.id}')">
       <div>
@@ -2574,6 +2613,7 @@ async function openSiteForm(id, from){
     document.getElementById('siteContactInput').value = site.contactPerson||'';
     document.getElementById('siteContactPhoneInput').value = site.contactPhone||'';
     document.getElementById('siteServiceTypeInput').value = site.serviceType||'';
+    document.getElementById('siteBookedDateInput').value = site.bookedDate||'';
     document.getElementById('siteCategoryInput').value = site.category||'';
     assigned = site.assignedTo || [];
     assignedCompetent = site.assignedCompetentPersons || [];
@@ -2585,6 +2625,7 @@ async function openSiteForm(id, from){
     document.getElementById('siteContactInput').value='';
     document.getElementById('siteContactPhoneInput').value='';
     document.getElementById('siteServiceTypeInput').value='';
+    document.getElementById('siteBookedDateInput').value='';
     document.getElementById('siteCategoryInput').value='';
   }
   const listEl = document.getElementById('assignTechList');
@@ -2625,6 +2666,7 @@ async function saveSite(){
     contactPerson: document.getElementById('siteContactInput').value.trim(),
     contactPhone: document.getElementById('siteContactPhoneInput').value.trim(),
     serviceType: document.getElementById('siteServiceTypeInput').value || '',
+    bookedDate: document.getElementById('siteBookedDateInput').value || '',
     category: document.getElementById('siteCategoryInput').value || '',
     assignedTo: checked,
     assignedCompetentPersons: checkedCompetent

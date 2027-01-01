@@ -46,6 +46,7 @@ const FIXTURE = {
   "monthlyChecks/siteA1_2026-12": { companyId: "coA", siteId: "siteA1", month: "2026-12", results: {} },
   "serviceEvents/se1": { companyId: "coA", siteId: "siteA1", equipmentId: "eqA1" },
   "emailLog/el1": { companyId: "coA", siteId: "siteA1" },
+  "changeLog/cl1": { companyId: "coA", collection: "sites", docId: "siteA1", action: "update" },
   "companyDocuments/cdA1": { companyId: "coA", title: "SABS Mark Permit", fileURL: "" },
   "calibrationCertificates/ccA1": { companyId: "coA", instrument: "Master gauge" },
 };
@@ -261,6 +262,21 @@ describe("server-written audit trails", () => {
     await assertFails(as("adminA").doc("serviceEvents/se1").delete());
     await assertSucceeds(as("adminA").doc("emailLog/el1").get());
     await assertFails(as("adminA").collection("emailLog").add({ companyId: "coA" }));
+  });
+  it("the change log is closed to every app user, the superadmin included", async () => {
+    await assertFails(as("adminA").doc("changeLog/cl1").get());
+    await assertFails(as("adminA").collection("changeLog").where("companyId", "==", "coA").get());
+    await assertFails(superadmin().doc("changeLog/cl1").get());
+    await assertFails(superadmin().collection("changeLog").get());
+    await assertFails(as("adminA").collection("changeLog").add({ companyId: "coA" }));
+    await assertFails(as("adminA").doc("changeLog/cl1").delete());
+    await assertFails(superadmin().doc("changeLog/cl1").delete());
+  });
+  it("the app's lastWrite device stamp is accepted where field lists are strict", async () => {
+    const lastWrite = { deviceId: "dev-1", uid: "techA", at: new Date() };
+    await assertSucceeds(as("techA").doc("sites/siteA1").update({ notes: "stamped", lastWrite }));
+    await assertSucceeds(as("techA").doc("technicians/techA").update({ lastLoginAt: new Date(), lastWrite }));
+    await assertFails(as("techA").doc("technicians/techA").update({ lastLoginAt: new Date(), lastWrite, role: "admin" }));
   });
 });
 

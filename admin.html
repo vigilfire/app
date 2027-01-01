@@ -183,6 +183,16 @@
       <div class="card" style="padding:0; overflow-x:auto;">
         <table><thead><tr><th>Site</th><th>Equipment</th></tr></thead><tbody id="detailSitesBody"></tbody></table>
       </div>
+
+      <div class="section-title"><h2>Change log</h2></div>
+      <div class="card">
+        <p class="hint" style="margin-top:0;">Every change this company's users make is recorded in the background with who made it, when, and the device it came from. Only Vigil Fire can read it. Download it when it is requested (for example by the client, an auditor or in a dispute).</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+          <div><label>From</label><input type="date" id="changeLogFrom"></div>
+          <div><label>To</label><input type="date" id="changeLogTo"></div>
+          <button class="btn" id="changeLogBtn" onclick="downloadChangeLog()">Download change log (CSV)</button>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -659,6 +669,40 @@ async function paintDetailTechnicians(companyId){
       <td>${t.lastLoginAtMs ? fmtDate(t.lastLoginAtMs) : '—'}</td>
     </tr>`).join('');
   }catch(e){ body.innerHTML = `<tr><td colspan="3" class="empty">${escapeHtml(e.message)}</td></tr>`; }
+}
+
+async function downloadChangeLog(){
+  if(!detailCompanyId) return;
+  const fromV = document.getElementById('changeLogFrom').value;
+  const toV = document.getElementById('changeLogTo').value;
+  const fromMs = fromV ? new Date(fromV + 'T00:00:00').getTime() : 0;
+  const toMs = toV ? new Date(toV + 'T00:00:00').getTime() + 86400000 : Date.now() + 86400000;
+  if(toMs <= fromMs){ toast('"To" must be on or after "From"'); return; }
+  const btn = document.getElementById('changeLogBtn');
+  btn.disabled = true; btn.textContent = 'Preparing…';
+  try{
+    const res = await firebase.functions().httpsCallable('exportChangeLog')({ companyId: detailCompanyId, fromMs, toMs });
+    const rows = (res.data && res.data.rows) || [];
+    if(rows.length === 0){ toast('No changes recorded in that period'); return; }
+    const esc = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+    const fmt = v => v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    const lines = [['Date/time','Action','Record type','Record id','Changed by','Role','User id','User confirmed by Firebase','Source','Device id','Field','From','To'].join(',')];
+    rows.forEach(r => {
+      const base = [r.at, r.action, r.collection, r.docId, r.actorName, r.actorRole, r.actorId, r.source === 'app' ? (r.actorVerified ? 'yes' : 'no') : '', r.source, r.deviceId];
+      const fields = Object.keys(r.changes || {});
+      if(fields.length === 0) lines.push(base.concat(['','','']).map(esc).join(','));
+      else fields.forEach(f => lines.push(base.concat([f, fmt(r.changes[f].from), fmt(r.changes[f].to)]).map(esc).join(',')));
+    });
+    const name = (document.getElementById('detailName').textContent || 'company').replace(/[^\w-]+/g,'-');
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `change-log-${name}-${fromV || 'start'}-to-${toV || new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if(res.data.truncated) toast('Only the first 5,000 changes were included. Pick a shorter period for the rest.');
+  }catch(e){ toast('Error: ' + e.message); }
+  finally{ btn.disabled = false; btn.textContent = 'Download change log (CSV)'; }
 }
 
 async function paintDetailSites(companyId){
